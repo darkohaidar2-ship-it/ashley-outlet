@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { getOptimizedImageUrl } from '../utils/imageUrl';
+import { getOptimizedImageUrl, getOriginalImageUrl } from '../utils/imageUrl';
 import { useCachedImage } from '../utils/imageLocalCache';
 import { ImageOff } from 'lucide-react';
 
 /**
  * ProgressiveImage Component
- * Displays a tiny, lightweight blurred placeholder (~1-2 KB) while the HD/Full HD image
- * loads smoothly in the background, providing an instant visual preview so staff never
- * wait on blank screens. Integrates with Browser Local CacheStorage for 0ms loads.
+ * Displays a smooth shimmer placeholder while the image loads or resolves
+ * from Browser Local CacheStorage for instant rendering.
  */
 export default function ProgressiveImage({
   src,
@@ -22,15 +21,17 @@ export default function ProgressiveImage({
 }) {
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
+  const [useOriginalFallback, setUseOriginalFallback] = useState(false);
 
   const placeholderSrc = getOptimizedImageUrl(src, 'placeholder');
-  const targetSrc = getOptimizedImageUrl(src, preset);
+  const targetSrc = useOriginalFallback ? getOriginalImageUrl(src) : getOptimizedImageUrl(src, preset);
   const { src: cachedTargetSrc, isLoaded: isTargetCached } = useCachedImage(targetSrc);
   const finalSrc = cachedTargetSrc || targetSrc;
 
   useEffect(() => {
     setIsLoaded(false);
     setHasError(false);
+    setUseOriginalFallback(false);
   }, [src, preset]);
 
   // If already loaded from cache, mark loaded immediately
@@ -39,6 +40,16 @@ export default function ProgressiveImage({
       setIsLoaded(true);
     }
   }, [isTargetCached]);
+
+  const handleImageError = () => {
+    const rawOriginal = getOriginalImageUrl(src);
+    if (!useOriginalFallback && rawOriginal && rawOriginal !== targetSrc) {
+      setUseOriginalFallback(true);
+      setIsLoaded(false);
+      return;
+    }
+    setHasError(true);
+  };
 
   if (!src || hasError) {
     return (
@@ -50,14 +61,21 @@ export default function ProgressiveImage({
   }
 
   const fitClass = objectFit === 'contain' ? 'object-contain' : 'object-cover';
+  const showBlurredPlaceholder = !isLoaded && placeholderSrc && placeholderSrc !== targetSrc;
 
   return (
     <div 
       className={`relative overflow-hidden w-full h-full flex items-center justify-center bg-slate-100/80 ${containerClassName}`}
       onClick={onClick}
     >
-      {/* 1. Low-Quality Blurred Placeholder (~1-2 KB, loads almost instantaneously) */}
-      {!isLoaded && placeholderSrc && (
+      {/* 1. Shimmer Skeleton or Distinct Low-Res Placeholder */}
+      {!isLoaded && !showBlurredPlaceholder && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-br from-slate-100 via-slate-200/70 to-slate-100 animate-pulse pointer-events-none"
+        />
+      )}
+      {showBlurredPlaceholder && (
         <img
           src={placeholderSrc}
           alt=""
@@ -66,14 +84,14 @@ export default function ProgressiveImage({
         />
       )}
 
-      {/* 2. Target HD Image (Fades in smoothly when loaded) */}
+      {/* 2. Target Image (Fades in smoothly when loaded) */}
       <img
         src={finalSrc}
         alt={alt}
         loading={loading}
         decoding="async"
         onLoad={() => setIsLoaded(true)}
-        onError={() => setHasError(true)}
+        onError={handleImageError}
         className={`w-full h-full ${fitClass} object-center transition-all duration-500 ease-out ${
           isLoaded 
             ? 'opacity-100 filter-none' 

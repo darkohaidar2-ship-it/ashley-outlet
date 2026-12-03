@@ -29,3 +29,5 @@ Thumbs.db
 scratch*
 old_backup_data.json
 update-env-vercel*
+
+sync_images_old_to_new*
