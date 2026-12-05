@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
-import { Printer, Edit3, Trash2, Eye, Tag, CheckCircle2, AlertCircle, Tv, ImageOff } from 'lucide-react';
+import React, { memo } from 'react';
+import { Printer, Edit3, Trash2, ImageOff } from 'lucide-react';
 import { getStatusBadgeStyle } from '../utils/statusColors';
 import { getOptimizedImageUrl } from '../utils/imageUrl';
-import { useCachedImage, preloadAndCacheImage } from '../utils/imageLocalCache';
+import { preloadAndCacheImage } from '../utils/imageLocalCache';
 import ProgressiveImage from './ProgressiveImage';
 
-export default function ProductCard({
+function ProductCard({
   model,
   t,
   categoryName,
@@ -19,13 +19,9 @@ export default function ProductCard({
   onEdit,
   onDelete
 }) {
-  const [hasImgError, setHasImgError] = useState(false);
   const isBF = isBlackFriday || (model.itemType || model.sku || '').toLowerCase().includes('بلاک فرایدەی');
 
-  const cardImageUrl = getOptimizedImageUrl(model.image, 'card');
-  const { src: cachedImgSrc } = useCachedImage(cardImageUrl);
-
-  // Pre-cache full HD hero image on hover so modal opens instantaneously with 0ms delay
+  // Pre-cache full image on hover/touch so modal opens instantaneously with 0ms delay
   const handlePreloadHero = () => {
     if (model.image) {
       preloadAndCacheImage(getOptimizedImageUrl(model.image, 'hero'));
@@ -249,6 +245,9 @@ export default function ProductCard({
         </div>
       </div>
 
+      {/* Footer closed above */}
     </div>
   );
 }
+
+export default memo(ProductCard);

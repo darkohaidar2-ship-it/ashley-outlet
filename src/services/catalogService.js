@@ -68,17 +68,99 @@ function mapSettingsFromDB(s) {
   };
 }
 
+const CATALOG_SNAPSHOT_KEY = 'ashley_catalog_snapshot_v1';
+const REQUEST_TIMEOUT_MS = 10000;
+
+function withTimeout(promise, ms = REQUEST_TIMEOUT_MS, label = 'Request') {
+  let timer;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
+}
+
+async function fetchJsonWithTimeout(url, options = {}, ms = 6000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !contentType.includes('application/json')) {
+      return null;
+    }
+    return await res.json();
+  } catch (err) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function readLocalCatalogSnapshot() {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    const raw = window.localStorage.getItem(CATALOG_SNAPSHOT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.models) && Array.isArray(parsed.categories)) {
+      return parsed;
+    }
+  } catch (e) {}
+  return null;
+}
+
+function writeLocalCatalogSnapshot(catalog) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(
+      CATALOG_SNAPSHOT_KEY,
+      JSON.stringify({
+        categories: catalog.categories || [],
+        collections: catalog.collections || [],
+        models: catalog.models || [],
+        settings: catalog.settings || {}
+      })
+    );
+  } catch (e) {}
+}
+
 export const catalogService = {
-  // 1. Fetch entire catalog data
+  // 0. Synchronous cached catalog snapshot for 0ms startup
+  getCachedCatalogSnapshot() {
+    return readLocalCatalogSnapshot();
+  },
+
+  // 1. Fetch entire catalog data (explicit required columns + timeout + offline cache fallback)
   async fetchCatalog() {
     if (isSupabaseConfigured && supabase) {
       try {
-        const [catRes, colRes, modRes, setRes] = await Promise.all([
-          supabase.from('categories').select('*').order('created_at', { ascending: true }),
-          supabase.from('collections').select('*').order('created_at', { ascending: true }),
-          supabase.from('models').select('*').order('created_at', { ascending: false }),
-          supabase.from('settings').select('*').eq('id', 'global_settings').maybeSingle()
-        ]);
+        const [catRes, colRes, modRes, setRes] = await withTimeout(
+          Promise.all([
+            supabase
+              .from('categories')
+              .select('id, name_ku, name_en, name_ar, icon')
+              .order('created_at', { ascending: true }),
+            supabase
+              .from('collections')
+              .select('id, category_id, name')
+              .order('created_at', { ascending: true }),
+            supabase
+              .from('models')
+              .select('id, category_id, collection_id, name, sku, image, stock, original_price, sale_price, notes')
+              .order('created_at', { ascending: false }),
+            supabase
+              .from('settings')
+              .select('logo_url, slideshow_dwell_time, slideshow_transition_time, slideshow_shimmer_time, ui_scale')
+              .eq('id', 'global_settings')
+              .maybeSingle()
+          ]),
+          REQUEST_TIMEOUT_MS,
+          'Supabase fetchCatalog'
+        );
+
+        if (catRes.error || colRes.error || modRes.error) {
+          throw catRes.error || colRes.error || modRes.error;
+        }
 
         const categories = (catRes.data || []).map(c => ({
           id: c.id,
@@ -98,7 +180,7 @@ export const catalogService = {
           (a.name || '').localeCompare(b.name || '', undefined, { numeric: true, sensitivity: 'base' })
         );
 
-        const settings = mapSettingsFromDB(setRes.data) || {
+        const settings = mapSettingsFromDB(setRes?.data) || {
           logoUrl: '',
           slideshowDwellTime: 4.5,
           slideshowTransitionTime: 1.0,
@@ -106,24 +188,112 @@ export const catalogService = {
           uiScale: 0.80
         };
 
-        return { categories, collections, models, settings, source: 'supabase' };
+        const payload = { categories, collections, models, settings, source: 'supabase' };
+        writeLocalCatalogSnapshot(payload);
+        return payload;
       } catch (err) {
-        console.warn('Supabase fetch failed, trying local fallback:', err);
+        console.warn('Supabase fetch failed, trying local/cache fallback:', err);
       }
     }
 
-    // Fallback: Local API
-    try {
-      const res = await fetch('/api/data');
-      if (res.ok) {
-        const json = await res.json();
-        return { ...json, source: 'local' };
-      }
-    } catch (err) {
-      console.error('Local fetch failed as well:', err);
+    // Fallback: Local Express API (only valid when Content-Type is JSON, never Vercel HTML rewrite)
+    const localJson = await fetchJsonWithTimeout('/api/data', {}, 5000);
+    if (localJson && Array.isArray(localJson.models)) {
+      const payload = { ...localJson, source: 'local' };
+      writeLocalCatalogSnapshot(payload);
+      return payload;
+    }
+
+    // Offline / Outage fallback: serve last known snapshot instead of blank catalog
+    const cached = readLocalCatalogSnapshot();
+    if (cached) {
+      return { ...cached, source: 'cache' };
     }
 
     return { categories: [], collections: [], models: [], settings: {}, source: 'empty' };
+  },
+
+  // 1b. Fetch only a single changed table on Realtime updates (avoids 4x redundant queries)
+  async fetchTable(tableName) {
+    if (!isSupabaseConfigured || !supabase) return null;
+    try {
+      if (tableName === 'models') {
+        const res = await withTimeout(
+          supabase
+            .from('models')
+            .select('id, category_id, collection_id, name, sku, image, stock, original_price, sale_price, notes')
+            .order('created_at', { ascending: false }),
+          REQUEST_TIMEOUT_MS,
+          'Supabase fetch models'
+        );
+        if (res.error) throw res.error;
+        const models = (res.data || []).map(mapModelFromDB).sort((a, b) =>
+          (a.name || '').localeCompare(b.name || '', undefined, { numeric: true, sensitivity: 'base' })
+        );
+        return { key: 'models', value: models };
+      }
+      if (tableName === 'categories') {
+        const res = await withTimeout(
+          supabase
+            .from('categories')
+            .select('id, name_ku, name_en, name_ar, icon')
+            .order('created_at', { ascending: true }),
+          REQUEST_TIMEOUT_MS,
+          'Supabase fetch categories'
+        );
+        if (res.error) throw res.error;
+        return {
+          key: 'categories',
+          value: (res.data || []).map(c => ({
+            id: c.id,
+            name_ku: c.name_ku,
+            name_en: c.name_en,
+            name_ar: c.name_ar,
+            icon: c.icon
+          }))
+        };
+      }
+      if (tableName === 'collections') {
+        const res = await withTimeout(
+          supabase
+            .from('collections')
+            .select('id, category_id, name')
+            .order('created_at', { ascending: true }),
+          REQUEST_TIMEOUT_MS,
+          'Supabase fetch collections'
+        );
+        if (res.error) throw res.error;
+        return {
+          key: 'collections',
+          value: (res.data || []).map(c => ({
+            id: c.id,
+            categoryId: c.category_id,
+            name: c.name
+          }))
+        };
+      }
+      if (tableName === 'settings') {
+        const res = await withTimeout(
+          supabase
+            .from('settings')
+            .select('logo_url, slideshow_dwell_time, slideshow_transition_time, slideshow_shimmer_time, ui_scale')
+            .eq('id', 'global_settings')
+            .maybeSingle(),
+          REQUEST_TIMEOUT_MS,
+          'Supabase fetch settings'
+        );
+        if (res.error) throw res.error;
+        const parsed = mapSettingsFromDB(res.data);
+        return parsed ? { key: 'settings', value: parsed } : null;
+      }
+    } catch (err) {
+      console.warn(`Supabase delta fetch for [${tableName}] failed:`, err);
+    }
+    return null;
+  },
+
+  updateSnapshotCache(catalog) {
+    writeLocalCatalogSnapshot(catalog);
   },
 
   // 2. Real-time Subscription (Live sync across iPads & devices)
@@ -161,12 +331,16 @@ export const catalogService = {
         const fileExt = (fileToUpload.name && fileToUpload.name.split('.').pop()) || 'jpg';
         const fileName = `ashley-${Date.now()}-${Math.round(Math.random() * 1e9)}.${fileExt}`;
         
-        const { error: uploadError } = await supabase.storage
-          .from('ashley-catalog')
-          .upload(fileName, fileToUpload, {
-            cacheControl: '31536000',
-            upsert: false
-          });
+        const { error: uploadError } = await withTimeout(
+          supabase.storage
+            .from('ashley-catalog')
+            .upload(fileName, fileToUpload, {
+              cacheControl: '31536000',
+              upsert: false
+            }),
+          20000,
+          'Image upload'
+        );
 
         if (uploadError) {
           console.error('Supabase storage upload error:', uploadError);
@@ -186,12 +360,11 @@ export const catalogService = {
     // Local upload fallback
     const formData = new FormData();
     formData.append('image', fileToUpload);
-    const res = await fetch('/api/upload', { method: 'POST', body: formData });
-    const data = await res.json();
-    return data.url;
+    const data = await fetchJsonWithTimeout('/api/upload', { method: 'POST', body: formData }, 15000);
+    return data?.url || '';
   },
 
-  // 4. Save Model (Insert or Update)
+  // 4. Save Model (Idempotent Insert / Update via Upsert)
   async saveModel(modelData, editingId = null) {
     const dbPayload = {
       category_id: modelData.categoryId || '',
@@ -207,14 +380,16 @@ export const catalogService = {
 
     if (isSupabaseConfigured && supabase) {
       try {
-        if (editingId) {
-          const { error } = await supabase.from('models').update(dbPayload).eq('id', editingId);
-          if (!error) return true;
-        } else {
-          const id = 'mod-' + Date.now();
-          const { error } = await supabase.from('models').insert({ id, ...dbPayload });
-          if (!error) return true;
-        }
+        const targetId = editingId || modelData.id || ('mod-' + Date.now());
+        const { error } = await withTimeout(
+          editingId
+            ? supabase.from('models').update(dbPayload).eq('id', editingId)
+            : supabase.from('models').upsert({ id: targetId, ...dbPayload }),
+          REQUEST_TIMEOUT_MS,
+          'Supabase saveModel'
+        );
+        if (!error) return true;
+        throw error;
       } catch (err) {
         console.warn('Supabase save model error:', err);
       }
@@ -240,17 +415,28 @@ export const catalogService = {
   async deleteModel(modelId) {
     if (isSupabaseConfigured && supabase) {
       try {
-        const { error } = await supabase.from('models').delete().eq('id', modelId);
+        const { error } = await withTimeout(
+          supabase.from('models').delete().eq('id', modelId),
+          REQUEST_TIMEOUT_MS,
+          'Supabase deleteModel'
+        );
         if (error) throw error;
         return true;
       } catch (err) {
         console.warn('Supabase delete model error:', err);
+        const localRes = await fetchJsonWithTimeout(`/api/models/${modelId}`, { method: 'DELETE' }, 5000);
+        if (!localRes?.success) {
+          throw err;
+        }
+        return true;
       }
     }
 
-    try {
-      await fetch(`/api/models/${modelId}`, { method: 'DELETE' });
-    } catch (e) {}
+    const res = await fetchJsonWithTimeout(`/api/models/${modelId}`, { method: 'DELETE' }, 5000);
+    if (!res?.success) {
+      throw new Error('Failed to delete model');
+    }
+    return true;
   },
 
   // 6. Bulk Save Models (from Excel / Spreadsheet)

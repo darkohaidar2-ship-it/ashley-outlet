@@ -1087,8 +1087,9 @@ export default function AdminSpreadsheet({
     }
   };
 
-  // Save All Changes to Server
+  // Save All Changes to Server (idempotent double-save guard)
   const handleSaveAll = async () => {
+    if (isSaving) return;
     setIsSaving(true);
     try {
       await onSaveBulk(tableData);

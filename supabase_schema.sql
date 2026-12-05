@@ -46,6 +46,12 @@ alter table public.settings add column if not exists slideshow_shimmer_time nume
 alter table public.settings add column if not exists ui_scale numeric default 0.80;
 alter table public.settings add column if not exists updated_at timestamp with time zone default timezone('utc'::text, now());
 
+-- 3b. PERFORMANCE INDEXES (Fast sorting & filtering by category/collection/date)
+create index if not exists idx_models_created_at on public.models (created_at desc);
+create index if not exists idx_models_category_id on public.models (category_id);
+create index if not exists idx_models_collection_id on public.models (collection_id);
+create index if not exists idx_collections_category_id on public.collections (category_id);
+
 -- 4. ENABLE ROW LEVEL SECURITY (RLS)
 alter table public.categories enable row level security;
 alter table public.collections enable row level security;

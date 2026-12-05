@@ -8,8 +8,37 @@
 import { useState, useEffect } from 'react';
 
 const CACHE_NAME = 'ashley-media-cache-v1';
+const MAX_MEMORY_ENTRIES = 160;
+const FETCH_TIMEOUT_MS = 12000;
 const memoryCache = new Map(); // In-memory map: url -> blobObjectUrl
 const inFlightRequests = new Map(); // url -> Promise<string>
+
+function setMemoryCacheEntry(url, objectUrl) {
+  if (memoryCache.has(url)) {
+    // Refresh insertion order
+    memoryCache.delete(url);
+  } else if (memoryCache.size >= MAX_MEMORY_ENTRIES) {
+    const oldestKey = memoryCache.keys().next().value;
+    const oldestObjectUrl = memoryCache.get(oldestKey);
+    memoryCache.delete(oldestKey);
+    if (oldestObjectUrl && oldestObjectUrl.startsWith('blob:')) {
+      try {
+        URL.revokeObjectURL(oldestObjectUrl);
+      } catch (e) {}
+    }
+  }
+  memoryCache.set(url, objectUrl);
+}
+
+async function fetchImageWithTimeout(url, timeoutMs = FETCH_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { mode: 'cors', signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * Checks if CacheStorage is supported in the current environment
@@ -45,35 +74,35 @@ export async function getCachedImageUrl(url) {
           const blob = await cachedResponse.blob();
           if (blob && blob.size > 0) {
             const objectUrl = URL.createObjectURL(blob);
-            memoryCache.set(url, objectUrl);
+            setMemoryCacheEntry(url, objectUrl);
             return objectUrl;
           }
         }
 
-        // Not in cache, fetch from network and persist into CacheStorage
-        const networkResponse = await fetch(url, { mode: 'cors' });
+        // Not in cache, fetch from network with timeout and persist into CacheStorage
+        const networkResponse = await fetchImageWithTimeout(url);
         if (networkResponse.ok) {
           // Clone response because response body can only be consumed once
           await cache.put(url, networkResponse.clone()).catch(() => {});
           const blob = await networkResponse.blob();
           if (blob && blob.size > 0) {
             const objectUrl = URL.createObjectURL(blob);
-            memoryCache.set(url, objectUrl);
+            setMemoryCacheEntry(url, objectUrl);
             return objectUrl;
           }
         }
       } else {
-        // Fallback: fetch blob directly
-        const res = await fetch(url, { mode: 'cors' });
+        // Fallback: fetch blob directly with timeout
+        const res = await fetchImageWithTimeout(url);
         if (res.ok) {
           const blob = await res.blob();
           const objectUrl = URL.createObjectURL(blob);
-          memoryCache.set(url, objectUrl);
+          setMemoryCacheEntry(url, objectUrl);
           return objectUrl;
         }
       }
     } catch (err) {
-      // On any network or CORS error, fall back to the original URL
+      // On timeout, network, or CORS error, fall back to the original URL
     } finally {
       inFlightRequests.delete(url);
     }
@@ -107,14 +136,14 @@ export function preloadAndCacheImage(url) {
 
 /**
  * React Hook: useCachedImage
- * Returns { src, isLoaded }
- * If the image is already in memory or CacheStorage, returns the local blob URL immediately.
+ * Returns { src, isLoaded }. When `enabled` is false (e.g. off-screen card),
+ * defers network/cache fetches until scrolled near viewport.
  */
-export function useCachedImage(rawUrl) {
+export function useCachedImage(rawUrl, enabled = true) {
   const [src, setSrc] = useState(() => {
     if (!rawUrl) return '';
     if (memoryCache.has(rawUrl)) return memoryCache.get(rawUrl);
-    return rawUrl;
+    return enabled ? rawUrl : '';
   });
   const [isLoaded, setIsLoaded] = useState(() => Boolean(rawUrl && memoryCache.has(rawUrl)));
 
@@ -128,6 +157,10 @@ export function useCachedImage(rawUrl) {
     if (memoryCache.has(rawUrl)) {
       setSrc(memoryCache.get(rawUrl));
       setIsLoaded(true);
+      return;
+    }
+
+    if (!enabled) {
       return;
     }
 
@@ -147,7 +180,7 @@ export function useCachedImage(rawUrl) {
     return () => {
       isMounted = false;
     };
-  }, [rawUrl]);
+  }, [rawUrl, enabled]);
 
   return { src, isLoaded };
 }

@@ -1,10 +1,11 @@
-const CACHE_NAME = 'ashley-outlet-v4';
+const CACHE_NAME = 'ashley-outlet-v5';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
   '/manifest.json',
   '/app-logo.jpg',
-  '/pwa-icon.svg'
+  '/pwa-icon.svg',
+  '/fonts/42_Sarchia_Hawin.ttf'
 ];
 
 self.addEventListener('install', (event) => {

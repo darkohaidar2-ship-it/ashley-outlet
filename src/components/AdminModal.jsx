@@ -47,9 +47,11 @@ export default function AdminModal({
 }) {
   if (!isOpen) return null;
 
-  // Login State
+  // Login State & Brute-Force Cooldown
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [lockedUntil, setLockedUntil] = useState(0);
 
   // Logo Settings State
   const [logoUrl, setLogoUrl] = useState(currentLogo || '');
@@ -200,13 +202,30 @@ export default function AdminModal({
   };
 
 
-  // Handle Login Submit
+  // Handle Login Submit (with lightweight rate-limit cooldown)
   const handleLoginSubmit = (e) => {
     e.preventDefault();
+    const now = Date.now();
+    if (lockedUntil > now) {
+      const secs = Math.ceil((lockedUntil - now) / 1000);
+      setLoginError(`تکایە ${secs} چرکە چاوەڕێ بکە پاشان دووبارە هەوڵ بدەوە`);
+      return;
+    }
+
     const success = onLogin(password);
     if (!success) {
-      setLoginError('وشەی نهێنی هەڵەیە / Wrong password');
+      const nextAttempts = failedAttempts + 1;
+      setFailedAttempts(nextAttempts);
+      if (nextAttempts >= 5) {
+        setLockedUntil(Date.now() + 15000);
+        setFailedAttempts(0);
+        setLoginError('چەند جارێک وشەی نهێنی هەڵە بوو، تکایە ١٥ چرکە چاوەڕێ بکە');
+      } else {
+        setLoginError('وشەی نهێنی هەڵەیە / Wrong password');
+      }
     } else {
+      setFailedAttempts(0);
+      setLockedUntil(0);
       setPassword('');
       setLoginError('');
       onClose();
@@ -222,9 +241,10 @@ export default function AdminModal({
     }
   };
 
-  // Handle Model Submit
+  // Handle Model Submit (Idempotent guard against double submit)
   const handleModelSubmit = async (e) => {
     e.preventDefault();
+    if (isUploading) return;
     setIsUploading(true);
 
     let finalImageUrl = modelForm.image;
@@ -241,34 +261,48 @@ export default function AdminModal({
       }
     }
 
-    // Do not set default/placeholder image; leave empty if no image provided
-    await onSaveModel({
-      ...modelForm,
-      sku: modelForm.itemType || modelForm.name.trim(),
-      image: finalImageUrl || ''
-    });
-
-    setIsUploading(false);
-    setImageFile(null);
-    onClose();
+    try {
+      // Do not set default/placeholder image; leave empty if no image provided
+      await onSaveModel({
+        ...modelForm,
+        sku: modelForm.itemType || modelForm.name.trim(),
+        image: finalImageUrl || ''
+      });
+      setImageFile(null);
+      onClose();
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   // Handle Category Submit
-  const handleCategorySubmit = (e) => {
+  const handleCategorySubmit = async (e) => {
     e.preventDefault();
+    if (isUploading) return;
     if (!catForm.name_ku && !catForm.name_en) return;
-    onSaveCategory(catForm);
-    setCatForm({ name_ku: '', name_en: '', name_ar: '' });
-    onClose();
+    setIsUploading(true);
+    try {
+      await onSaveCategory(catForm);
+      setCatForm({ name_ku: '', name_en: '', name_ar: '' });
+      onClose();
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   // Handle Collection Submit
-  const handleCollectionSubmit = (e) => {
+  const handleCollectionSubmit = async (e) => {
     e.preventDefault();
+    if (isUploading) return;
     if (!colForm.name) return;
-    onSaveCollection(colForm);
-    setColForm({ categoryId: categories[0]?.id || '', name: '' });
-    onClose();
+    setIsUploading(true);
+    try {
+      await onSaveCollection(colForm);
+      setColForm({ categoryId: categories[0]?.id || '', name: '' });
+      onClose();
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   return (

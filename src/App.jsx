@@ -1,23 +1,46 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useDeferredValue, useRef, Suspense, lazy } from 'react';
 import Navbar from './components/Navbar';
 import FilterBar from './components/FilterBar';
 import ProductCard from './components/ProductCard';
-import ProductModal from './components/ProductModal';
-import SlideshowView from './components/SlideshowView';
-import AdminSpreadsheet from './components/AdminSpreadsheet';
 import Footer from './components/Footer';
-import AdminShell from './components/AdminShell';
-import AdminDashboard from './components/AdminDashboard';
-import StoreHero from './components/StoreHero';
 import RadialCategoryWheel from './components/RadialCategoryWheel';
-import PrintSheet from './components/PrintSheet';
-import AdminModal from './components/AdminModal';
-import InstallModal from './components/InstallModal';
-import PriceMatcherModal from './components/PriceMatcherModal';
 import { translations } from './locales';
-import { PackageOpen } from 'lucide-react';
+import { PackageOpen, ChevronDown } from 'lucide-react';
 import { catalogService } from './services/catalogService';
-import { isSupabaseConfigured } from './supabaseClient';
+
+const ProductModal = lazy(() => import('./components/ProductModal'));
+const SlideshowView = lazy(() => import('./components/SlideshowView'));
+const AdminSpreadsheet = lazy(() => import('./components/AdminSpreadsheet'));
+const AdminShell = lazy(() => import('./components/AdminShell'));
+const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
+const PrintSheet = lazy(() => import('./components/PrintSheet'));
+const AdminModal = lazy(() => import('./components/AdminModal'));
+const InstallModal = lazy(() => import('./components/InstallModal'));
+const PriceMatcherModal = lazy(() => import('./components/PriceMatcherModal'));
+
+const PAGE_SIZE = 24;
+
+function CatalogSkeletonGrid() {
+  return (
+    <div className="max-w-[1600px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-6">
+      <div className="grid gap-3 sm:gap-4 grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+        {Array.from({ length: 10 }).map((_, idx) => (
+          <div key={idx} className="bg-white rounded-3xl p-2 border border-slate-200/80 shadow-xs animate-pulse">
+            <div className="aspect-square w-full rounded-[20px] bg-slate-200/70" />
+            <div className="px-2.5 pt-3 pb-2 space-y-2.5">
+              <div className="h-3 w-24 rounded-full bg-slate-200/80" />
+              <div className="h-4 w-3/4 rounded-full bg-slate-200" />
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                <div className="h-5 w-20 rounded-lg bg-slate-200" />
+                <div className="h-8 w-8 rounded-xl bg-slate-200/80" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function App() {
   const [lang, setLang] = useState(() => localStorage.getItem('ashley_lang') || 'ku');
@@ -34,8 +57,13 @@ export default function App() {
     return localStorage.getItem('ashley_viewMode') || 'grid';
   });
   
-  const [data, setData] = useState({ categories: [], collections: [], models: [], settings: { logoUrl: '' } });
-  const [isLoading, setIsLoading] = useState(true);
+  const initialSnapshotRef = useRef(catalogService.getCachedCatalogSnapshot());
+  const [data, setData] = useState(
+    () => initialSnapshotRef.current || { categories: [], collections: [], models: [], settings: { logoUrl: '' } }
+  );
+  const [isLoading, setIsLoading] = useState(() => !initialSnapshotRef.current);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const lastLocalMutationRef = useRef(0);
 
   const [campaign, setCampaign] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -228,47 +256,53 @@ export default function App() {
     }
   }, [data.models]);
 
-  // Synchronize browser URL with current viewMode, selected model, and filters
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+
+  // Synchronize browser URL with current viewMode, selected model, and filters (debounced for search)
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    let path = '/';
-    if (viewMode === 'slideshow') path = '/slideshow';
-    else if (viewMode === 'sheet') path = '/sheet';
+    const syncUrl = () => {
+      let path = '/';
+      if (viewMode === 'slideshow') path = '/slideshow';
+      else if (viewMode === 'sheet') path = '/sheet';
 
-    const params = new URLSearchParams();
-    if (detailModel?.id) {
-      params.set('model', detailModel.id);
-    }
-    if (selectedCategory && selectedCategory !== 'all') {
-      params.set('category', selectedCategory);
-    }
-    if (selectedCollection && selectedCollection !== 'all') {
-      params.set('collection', selectedCollection);
-    }
-    if (searchQuery && searchQuery.trim() !== '') {
-      params.set('search', searchQuery.trim());
-    }
-    if (sortBy && sortBy !== 'name-asc') {
-      params.set('sort', sortBy);
-    }
-    if (campaign && campaign !== 'all') {
-      params.set('campaign', campaign);
-    }
-
-    const qs = params.toString();
-    const targetUrl = qs ? `${path}?${qs}` : path;
-    const currentUrl = window.location.pathname + window.location.search;
-
-    if (targetUrl !== currentUrl) {
-      // Use replaceState if only search query changed, pushState for view/model changes
-      const isSearchOnly = targetUrl.replace(/search=[^&]*/, '') === currentUrl.replace(/search=[^&]*/, '');
-      if (isSearchOnly && currentUrl.includes('search=')) {
-        window.history.replaceState({ viewMode, modelId: detailModel?.id }, '', targetUrl);
-      } else {
-        window.history.pushState({ viewMode, modelId: detailModel?.id }, '', targetUrl);
+      const params = new URLSearchParams();
+      if (detailModel?.id) {
+        params.set('model', detailModel.id);
       }
-    }
+      if (selectedCategory && selectedCategory !== 'all') {
+        params.set('category', selectedCategory);
+      }
+      if (selectedCollection && selectedCollection !== 'all') {
+        params.set('collection', selectedCollection);
+      }
+      if (searchQuery && searchQuery.trim() !== '') {
+        params.set('search', searchQuery.trim());
+      }
+      if (sortBy && sortBy !== 'name-asc') {
+        params.set('sort', sortBy);
+      }
+      if (campaign && campaign !== 'all') {
+        params.set('campaign', campaign);
+      }
+
+      const qs = params.toString();
+      const targetUrl = qs ? `${path}?${qs}` : path;
+      const currentUrl = window.location.pathname + window.location.search;
+
+      if (targetUrl !== currentUrl) {
+        const isSearchOnly = targetUrl.replace(/search=[^&]*/, '') === currentUrl.replace(/search=[^&]*/, '');
+        if (isSearchOnly && currentUrl.includes('search=')) {
+          window.history.replaceState({ viewMode, modelId: detailModel?.id }, '', targetUrl);
+        } else {
+          window.history.pushState({ viewMode, modelId: detailModel?.id }, '', targetUrl);
+        }
+      }
+    };
+
+    const timer = setTimeout(syncUrl, searchQuery ? 250 : 0);
+    return () => clearTimeout(timer);
   }, [viewMode, detailModel?.id, selectedCategory, selectedCollection, searchQuery, sortBy, campaign]);
 
   // Browser Back/Forward navigation support
@@ -379,8 +413,8 @@ export default function App() {
     }
   }, [data.settings?.logoUrl]);
 
-  // Fetch catalog data (Supabase or Local fallback)
-  const fetchData = async () => {
+  // Fetch catalog data (Supabase or Local/Cache fallback)
+  const fetchData = useCallback(async () => {
     try {
       const result = await catalogService.fetchCatalog();
       if (result) {
@@ -391,21 +425,44 @@ export default function App() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchData();
 
-    // ⚡ Real-time sync across all connected iPads and browsers
+    // ⚡ Debounced delta real-time sync across connected iPads and browsers
+    const pendingTimers = new Map();
     const unsubscribe = catalogService.subscribeRealtime((tableName) => {
-      console.log(`⚡ Real-time update on [${tableName}], syncing...`);
-      fetchData();
+      // Skip redundant full/delta refetch triggered by this same tab's own mutation
+      if (Date.now() - lastLocalMutationRef.current < 1500) {
+        return;
+      }
+      if (pendingTimers.has(tableName)) {
+        clearTimeout(pendingTimers.get(tableName));
+      }
+      const timer = setTimeout(async () => {
+        pendingTimers.delete(tableName);
+        console.log(`⚡ Real-time delta sync on [${tableName}]`);
+        const delta = await catalogService.fetchTable(tableName);
+        if (delta) {
+          setData(prev => {
+            const updated = { ...prev, [delta.key]: delta.value };
+            catalogService.updateSnapshotCache(updated);
+            return updated;
+          });
+        } else {
+          fetchData();
+        }
+      }, 350);
+      pendingTimers.set(tableName, timer);
     });
 
     return () => {
+      pendingTimers.forEach(t => clearTimeout(t));
+      pendingTimers.clear();
       unsubscribe();
     };
-  }, []);
+  }, [fetchData]);
 
   // Campaign Counts
   const bfCount = useMemo(() => {
@@ -462,9 +519,9 @@ export default function App() {
         }
       }
 
-      // 4. Search Query
-      if (searchQuery.trim() !== '') {
-        const q = searchQuery.toLowerCase();
+      // 4. Search Query (deferred to keep typing smooth)
+      if (deferredSearchQuery.trim() !== '') {
+        const q = deferredSearchQuery.toLowerCase();
         const nameMatch = (model.name || '').toLowerCase().includes(q);
         const skuMatch = (model.sku || '').toLowerCase().includes(q);
         const notesMatch = (model.notes || '').toLowerCase().includes(q);
@@ -503,30 +560,65 @@ export default function App() {
       // Default: 'name-asc' (A to Z)
       return (a.name || '').localeCompare(b.name || '', undefined, { numeric: true, sensitivity: 'base' });
     });
-  }, [data.models, selectedCategory, selectedCollection, selectedStatus, searchQuery, sortBy, campaign]);
+  }, [data.models, selectedCategory, selectedCollection, selectedStatus, deferredSearchQuery, sortBy, campaign]);
 
-  // Robust Print Handlers
-  const handlePrintSingle = (model) => {
-    if (!model) return;
-    setModelsToPrint([model]);
+  // Reset pagination slice when active filters/search/sort change
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [selectedCategory, selectedCollection, selectedStatus, deferredSearchQuery, sortBy, campaign]);
+
+  const visibleModels = useMemo(() => {
+    return filteredModels.slice(0, visibleCount);
+  }, [filteredModels, visibleCount]);
+
+  // Unmount print container once printing completes so DOM stays lightweight
+  useEffect(() => {
+    const handleAfterPrint = () => {
+      setModelsToPrint([]);
+    };
+    window.addEventListener('afterprint', handleAfterPrint);
+    return () => window.removeEventListener('afterprint', handleAfterPrint);
+  }, []);
+
+  const triggerLazyPrint = useCallback(async (list) => {
+    if (!list || list.length === 0) return;
+    await import('./components/PrintSheet');
+    setModelsToPrint(list);
+    // Allow React to mount PrintSheet & start loading print images before opening dialog
     setTimeout(() => {
       window.print();
-    }, 250);
-  };
+    }, 350);
+  }, []);
 
-  const handleBatchPrint = (customList = null) => {
+  // Robust Print Handlers
+  const handlePrintSingle = useCallback((model) => {
+    if (!model) return;
+    triggerLazyPrint([model]);
+  }, [triggerLazyPrint]);
+
+  const handleBatchPrint = useCallback((customList = null) => {
     const list = (customList && Array.isArray(customList) && customList.length > 0)
       ? customList
       : (viewMode === 'grid' ? filteredModels : (data.models || []));
     if (!list || list.length === 0) return;
-    setModelsToPrint(list);
-    setTimeout(() => {
-      window.print();
-    }, 250);
-  };
+    triggerLazyPrint(list);
+  }, [triggerLazyPrint, viewMode, filteredModels, data.models]);
+
+  // Fast O(1) category & collection lookup maps
+  const categoryMap = useMemo(() => {
+    const map = new Map();
+    (data.categories || []).forEach(c => map.set(c.id, c));
+    return map;
+  }, [data.categories]);
+
+  const collectionMap = useMemo(() => {
+    const map = new Map();
+    (data.collections || []).forEach(c => map.set(c.id, c));
+    return map;
+  }, [data.collections]);
 
   // Dedicated Category Names for Black Friday Sets vs Outlet Items
-  const getCategoryName = (catId, isBF = false) => {
+  const getCategoryName = useCallback((catId, isBF = false) => {
     if (isBF) {
       if (catId === 'cat-1789155949761') return lang === 'ku' ? 'سێتی دانیشتن' : lang === 'ar' ? 'طقم جلوس' : 'Living Set';
       if (catId === 'cat-1789142347391') return lang === 'ku' ? 'سێتی کۆڕنەر' : lang === 'ar' ? 'طقم زاوية' : 'Corner Set';
@@ -536,15 +628,15 @@ export default function App() {
       if (catId === 'cat-tv-vitrine') return lang === 'ku' ? 'سێتی فاترین و تیڤی' : lang === 'ar' ? 'طقم فاترينة وتلفزيون' : 'TV & Vitrine Set';
     }
 
-    const cat = data.categories.find(c => c.id === catId);
+    const cat = categoryMap.get(catId);
     if (!cat) return '';
     return lang === 'ku' ? (cat.name_ku || cat.name) : lang === 'ar' ? (cat.name_ar || cat.name) : (cat.name_en || cat.name);
-  };
+  }, [categoryMap, lang]);
 
-  const getCollectionName = (colId) => {
-    const col = data.collections.find(c => c.id === colId);
+  const getCollectionName = useCallback((colId) => {
+    const col = collectionMap.get(colId);
     return col ? col.name : '';
-  };
+  }, [collectionMap]);
 
   // Open slideshow on a specific model
   const openSlideshowOnModel = (model) => {
@@ -566,53 +658,78 @@ export default function App() {
   };
 
   const handleSaveModel = async (modelData) => {
+    lastLocalMutationRef.current = Date.now();
     await catalogService.saveModel(modelData, adminModal.editingModel?.id);
     await fetchData();
   };
 
-  const handleDeleteModel = async (model) => {
+  const handleDeleteModel = useCallback(async (model) => {
     if (!window.confirm(t.confirmDelete)) return;
-    await catalogService.deleteModel(model.id);
-    await fetchData();
-    if (detailModel?.id === model.id) setDetailModel(null);
-  };
+    lastLocalMutationRef.current = Date.now();
+    const prevModels = data.models;
+    // Optimistic UI removal
+    setData(prev => {
+      const updated = { ...prev, models: (prev.models || []).filter(m => m.id !== model.id) };
+      catalogService.updateSnapshotCache(updated);
+      return updated;
+    });
+    setDetailModel(prev => (prev?.id === model.id ? null : prev));
+    try {
+      await catalogService.deleteModel(model.id);
+    } catch (err) {
+      // Revert on failure
+      setData(prev => ({ ...prev, models: prevModels }));
+    }
+  }, [t.confirmDelete, data.models]);
 
   const handleSaveCategory = async (catData) => {
+    lastLocalMutationRef.current = Date.now();
     await catalogService.saveCategory(catData);
     await fetchData();
   };
 
   const handleDeleteCategory = async (catId) => {
     if (!window.confirm(lang === 'ku' ? 'دڵنیایت لە سڕینەوەی ئەم کەتەگۆرییە؟' : 'Are you sure you want to delete this category?')) return;
+    lastLocalMutationRef.current = Date.now();
     await catalogService.deleteCategory(catId);
     await fetchData();
   };
 
   const handleSaveCollection = async (colData) => {
+    lastLocalMutationRef.current = Date.now();
     await catalogService.saveCollection(colData);
     await fetchData();
   };
 
   const handleDeleteCollection = async (colId) => {
     if (!window.confirm(lang === 'ku' ? 'دڵنیایت لە سڕینەوەی ئەم سێتە؟' : 'Are you sure you want to delete this collection?')) return;
+    lastLocalMutationRef.current = Date.now();
     await catalogService.deleteCollection(colId);
     await fetchData();
   };
 
   const handleClearAllData = async () => {
     if (!window.confirm(lang === 'ku' ? 'ئاگاداری: هەموو مۆدێلەکان و کەتەگۆرییەکان بە تەواوی دەسڕدرێنەوە. ئایا دڵنیایت؟' : 'Warning: All models, collections, and categories will be permanently deleted. Are you sure?')) return;
+    lastLocalMutationRef.current = Date.now();
     await catalogService.deleteAllData();
     await fetchData();
   };
 
-  // Bulk save from Spreadsheet
+  // Bulk save from Spreadsheet (Optimistic update)
   const handleSaveBulk = async (updatedModels) => {
+    lastLocalMutationRef.current = Date.now();
+    setData(prev => {
+      const updated = { ...prev, models: updatedModels };
+      catalogService.updateSnapshotCache(updated);
+      return updated;
+    });
     await catalogService.saveBulkModels(updatedModels);
     await fetchData();
   };
 
   // Save settings (logo, slideshow timings, ui scale, etc.)
   const handleSaveSettings = async (settingsPayload) => {
+    lastLocalMutationRef.current = Date.now();
     await catalogService.saveSettings(settingsPayload);
     await fetchData();
   };
@@ -687,6 +804,9 @@ export default function App() {
     />
   );
 
+  const handleOpenDetails = useCallback((m) => setDetailModel(m), []);
+  const handleEditModel = useCallback((m) => setAdminModal({ isOpen: true, type: 'model', editingModel: m }), []);
+
   const productGrid = filteredModels.length === 0 ? (
     <div className={`text-center py-20 rounded-3xl border max-w-md mx-auto p-8 ${
       campaign === 'black_friday' ? 'bg-[#121217] border-orange-500/20 text-white' : 'bg-white border-slate-200'
@@ -700,64 +820,95 @@ export default function App() {
       <p className="text-xs text-slate-400 mt-1">تکایە گەڕانەکەت بگۆڕە یان فلتەرەکان لابدە</p>
     </div>
   ) : (
-    <div className={`grid gap-3 sm:gap-4 ${
-      useAdminShell
-        ? 'grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 min-[1900px]:grid-cols-6'
-        : 'grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5'
-    }`}>
-      {filteredModels.map((model) => {
-        const isBFModel = campaign === 'black_friday' || 
-          (model.itemType || model.sku || '').toLowerCase().includes('بلاک فرایدەی') ||
-          (model.itemType || model.sku || '').toLowerCase().includes('black friday');
-        return (
-          <ProductCard
-            key={model.id}
-            model={model}
-            t={t}
-            categoryName={getCategoryName(model.categoryId, isBFModel)}
-            collectionName={getCollectionName(model.collectionId)}
-            isAdmin={isAdmin}
-            statusColors={statusColors}
-            isBlackFriday={isBFModel}
-            onOpenDetails={(m) => setDetailModel(m)}
-            onOpenSlideshow={() => openSlideshowOnModel(model)}
-            onPrintSingle={handlePrintSingle}
-            onEdit={(m) => setAdminModal({ isOpen: true, type: 'model', editingModel: m })}
-            onDelete={handleDeleteModel}
-          />
-        );
-      })}
-    </div>
+    <>
+      <div className={`grid gap-3 sm:gap-4 ${
+        useAdminShell
+          ? 'grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 min-[1900px]:grid-cols-6'
+          : 'grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5'
+      }`}>
+        {visibleModels.map((model) => {
+          const isBFModel = campaign === 'black_friday' || 
+            (model.itemType || model.sku || '').toLowerCase().includes('بلاک فرایدەی') ||
+            (model.itemType || model.sku || '').toLowerCase().includes('black friday');
+          return (
+            <ProductCard
+              key={model.id}
+              model={model}
+              t={t}
+              categoryName={getCategoryName(model.categoryId, isBFModel)}
+              collectionName={getCollectionName(model.collectionId)}
+              isAdmin={isAdmin}
+              statusColors={statusColors}
+              isBlackFriday={isBFModel}
+              onOpenDetails={handleOpenDetails}
+              onPrintSingle={handlePrintSingle}
+              onEdit={handleEditModel}
+              onDelete={handleDeleteModel}
+            />
+          );
+        })}
+      </div>
+
+      {/* Pagination Controls (loads remaining batches only on demand) */}
+      {filteredModels.length > visibleCount && (
+        <div className="mt-8 flex items-center justify-center gap-3 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setVisibleCount(prev => prev + PAGE_SIZE)}
+            className={`px-6 py-3 rounded-2xl font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center gap-2 ${
+              campaign === 'black_friday'
+                ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-black hover:brightness-105'
+                : 'bg-slate-900 text-white hover:bg-slate-800'
+            }`}
+          >
+            <ChevronDown className="w-4 h-4" />
+            <span>بینینی زیاتر</span>
+            <span className="font-mono text-xs opacity-80">
+              ({visibleCount} / {filteredModels.length})
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setVisibleCount(filteredModels.length)}
+            className={`px-4 py-3 rounded-2xl font-bold text-xs border transition-all cursor-pointer ${
+              campaign === 'black_friday'
+                ? 'border-orange-500/40 text-orange-300 hover:bg-orange-500/10'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            هەمووی نیشان بدە ({filteredModels.length})
+          </button>
+        </div>
+      )}
+    </>
   );
 
   let pageContent;
   if (isLoading) {
-    pageContent = (
-      <div className="flex-1 flex flex-col items-center justify-center py-20">
-        <div className="w-12 h-12 border-4 border-blue-100 border-t-blue-600 rounded-full animate-spin"></div>
-        <p className="mt-4 text-sm text-slate-500 font-medium">چاوەڕوان بە...</p>
-      </div>
-    );
+    pageContent = <CatalogSkeletonGrid />;
   } else if (viewMode === 'sheet' && isAdmin) {
     /* SPREADSHEET VIEW: Google Sheets / Excel style editable table */
     pageContent = (
-      <AdminSpreadsheet
-        models={data.models || []}
-        categories={data.categories || []}
-        collections={data.collections || []}
-        settings={data.settings || {}}
-        onSaveSettings={handleSaveSettings}
-        t={t}
-        lang={lang}
-        onSaveBulk={handleSaveBulk}
-        onClose={() => setViewMode('grid')}
-        onBatchPrint={handleBatchPrint}
-      />
+      <Suspense fallback={<CatalogSkeletonGrid />}>
+        <AdminSpreadsheet
+          models={data.models || []}
+          categories={data.categories || []}
+          collections={data.collections || []}
+          settings={data.settings || {}}
+          onSaveSettings={handleSaveSettings}
+          t={t}
+          lang={lang}
+          onSaveBulk={handleSaveBulk}
+          onClose={() => setViewMode('grid')}
+          onBatchPrint={handleBatchPrint}
+        />
+      </Suspense>
     );
   } else if (viewMode === 'slideshow') {
     /* SLIDESHOW VIEW: Left Mini-window + Fullscreen Hero Showcase */
     pageContent = (
-      <>
+      <Suspense fallback={<CatalogSkeletonGrid />}>
         <SlideshowView
           models={filteredModels.length > 0 ? filteredModels : (data.models || [])}
           allModels={data.models || []}
@@ -778,7 +929,7 @@ export default function App() {
           initialIndex={slideshowIndex}
         />
         <Footer t={t} lang={lang} />
-      </>
+      </Suspense>
     );
   } else if (isAdmin) {
     /* ADMIN CATALOG: overview + filters + cards with edit controls (inside the admin shell) */
@@ -786,15 +937,17 @@ export default function App() {
       <div className="px-4 sm:px-6 pb-8 space-y-4">
         <div id="catalog-content-anchor" className="scroll-mt-6">
           {activeTab === 'stats' ? (
-            <AdminDashboard
-              lang={lang}
-              t={t}
-              models={data.models || []}
-              categories={data.categories || []}
-              collections={data.collections || []}
-              customStatuses={customStatuses}
-              statusColors={statusColors}
-            />
+            <Suspense fallback={<CatalogSkeletonGrid />}>
+              <AdminDashboard
+                lang={lang}
+                t={t}
+                models={data.models || []}
+                categories={data.categories || []}
+                collections={data.collections || []}
+                customStatuses={customStatuses}
+                statusColors={statusColors}
+              />
+            </Suspense>
           ) : (
             <div id="catalog-content-anchor" className="scroll-mt-6">
               <div>
@@ -819,15 +972,17 @@ export default function App() {
         <div id="catalog-content-anchor" className="scroll-mt-6">
           {activeTab === 'stats' ? (
             <div className="max-w-[1600px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-6">
-              <AdminDashboard
-                lang={lang}
-                t={t}
-                models={data.models || []}
-                categories={data.categories || []}
-                collections={data.collections || []}
-                customStatuses={customStatuses}
-                statusColors={statusColors}
-              />
+              <Suspense fallback={<CatalogSkeletonGrid />}>
+                <AdminDashboard
+                  lang={lang}
+                  t={t}
+                  models={data.models || []}
+                  categories={data.categories || []}
+                  collections={data.collections || []}
+                  customStatuses={customStatuses}
+                  statusColors={statusColors}
+                />
+              </Suspense>
             </div>
           ) : (
             <>
@@ -885,7 +1040,9 @@ export default function App() {
 
         {/* 2. BELOW THE WHEEL: Admin Shell OR Top Navigation Bar + Content */}
         {useAdminShell ? (
-          <AdminShell {...navProps}>{pageContent}</AdminShell>
+          <Suspense fallback={<CatalogSkeletonGrid />}>
+            <AdminShell {...navProps}>{pageContent}</AdminShell>
+          </Suspense>
         ) : (
           <>
             {/* Top Navigation Bar with "بەڕێوەبەر" now sits BELOW the wheel! */}
@@ -894,86 +1051,103 @@ export default function App() {
           </>
         )}
 
-        {/* Product Full Details Modal */}
-        <ProductModal
-          model={detailModel}
-          models={filteredModels.length > 0 ? filteredModels : (data.models || [])}
-          onSelectModel={(m) => setDetailModel(m)}
-          t={t}
-          categoryName={detailModel ? getCategoryName(detailModel.categoryId, (detailModel.itemType || detailModel.sku || '').toLowerCase().includes('بلاک فرایدەی') || (detailModel.itemType || detailModel.sku || '').toLowerCase().includes('black friday')) : ''}
-          collectionName={detailModel ? getCollectionName(detailModel.collectionId) : ''}
-          logoUrl={data.settings?.logoUrl || ''}
-          statusColors={data.settings?.customItemTypeColors || {}}
-          onClose={() => setDetailModel(null)}
-          onPrint={handlePrintSingle}
-          onOpenSlideshow={() => {
-            if (detailModel) openSlideshowOnModel(detailModel);
-            setDetailModel(null);
-          }}
-        />
+        {/* Lazy-loaded Modals (mounted only when opened) */}
+        {detailModel && (
+          <Suspense fallback={null}>
+            <ProductModal
+              model={detailModel}
+              models={filteredModels.length > 0 ? filteredModels : (data.models || [])}
+              onSelectModel={(m) => setDetailModel(m)}
+              t={t}
+              categoryName={getCategoryName(detailModel.categoryId, (detailModel.itemType || detailModel.sku || '').toLowerCase().includes('بلاک فرایدەی') || (detailModel.itemType || detailModel.sku || '').toLowerCase().includes('black friday'))}
+              collectionName={getCollectionName(detailModel.collectionId)}
+              logoUrl={data.settings?.logoUrl || ''}
+              statusColors={data.settings?.customItemTypeColors || {}}
+              onClose={() => setDetailModel(null)}
+              onPrint={handlePrintSingle}
+              onOpenSlideshow={() => {
+                if (detailModel) openSlideshowOnModel(detailModel);
+                setDetailModel(null);
+              }}
+            />
+          </Suspense>
+        )}
 
-        {/* Admin Action Modals */}
-        <AdminModal
-          type={adminModal.type}
-          isOpen={adminModal.isOpen}
-          onClose={() => setAdminModal({ ...adminModal, isOpen: false })}
-          t={t}
-          lang={lang}
-          categories={data.categories || []}
-          collections={data.collections || []}
-          editingModel={adminModal.editingModel}
-          currentLogo={data.settings?.logoUrl || ''}
-          settings={data.settings || {}}
-          onLogin={handleLogin}
-          onSaveModel={handleSaveModel}
-          onSaveCategory={handleSaveCategory}
-          onDeleteCategory={handleDeleteCategory}
-          onSaveCollection={handleSaveCollection}
-          onDeleteCollection={handleDeleteCollection}
-          onSaveLogo={handleSaveLogo}
-          onSaveSettings={handleSaveSettings}
-          onClearAllData={handleClearAllData}
-        />
+        {adminModal.isOpen && (
+          <Suspense fallback={null}>
+            <AdminModal
+              type={adminModal.type}
+              isOpen={adminModal.isOpen}
+              onClose={() => setAdminModal({ ...adminModal, isOpen: false })}
+              t={t}
+              lang={lang}
+              categories={data.categories || []}
+              collections={data.collections || []}
+              editingModel={adminModal.editingModel}
+              currentLogo={data.settings?.logoUrl || ''}
+              settings={data.settings || {}}
+              onLogin={handleLogin}
+              onSaveModel={handleSaveModel}
+              onSaveCategory={handleSaveCategory}
+              onDeleteCategory={handleDeleteCategory}
+              onSaveCollection={handleSaveCollection}
+              onDeleteCollection={handleDeleteCollection}
+              onSaveLogo={handleSaveLogo}
+              onSaveSettings={handleSaveSettings}
+              onClearAllData={handleClearAllData}
+            />
+          </Suspense>
+        )}
 
-        {/* PWA App Install Modal for iPads, Tablets & Mobile */}
-        <InstallModal
-          isOpen={isInstallModalOpen}
-          onClose={() => setIsInstallModalOpen(false)}
-          isInstalled={isAppInstalled}
-          isIOS={isIOSDevice}
-          hasNativePrompt={!!deferredPrompt}
-          onNativeInstall={handleNativeInstall}
-          lang={lang}
-          logoUrl={data.settings?.logoUrl || '/app-logo.jpg'}
-        />
+        {isInstallModalOpen && (
+          <Suspense fallback={null}>
+            <InstallModal
+              isOpen={isInstallModalOpen}
+              onClose={() => setIsInstallModalOpen(false)}
+              isInstalled={isAppInstalled}
+              isIOS={isIOSDevice}
+              hasNativePrompt={!!deferredPrompt}
+              onNativeInstall={handleNativeInstall}
+              lang={lang}
+              logoUrl={data.settings?.logoUrl || '/app-logo.jpg'}
+            />
+          </Suspense>
+        )}
 
-        {/* Smart Price Matcher & Staging Explorer Modal */}
-        <PriceMatcherModal
-          isOpen={isPriceMatcherOpen}
-          onClose={() => setIsPriceMatcherOpen(false)}
-          models={data.models || []}
-          categories={data.categories || []}
-          collections={data.collections || []}
-          onApplyPriceUpdates={handleApplyMatchedPricesFromApp}
-          onImportNewModels={handleImportNewModelsFromApp}
-          t={t}
-          lang={lang}
-        />
+        {isPriceMatcherOpen && (
+          <Suspense fallback={null}>
+            <PriceMatcherModal
+              isOpen={isPriceMatcherOpen}
+              onClose={() => setIsPriceMatcherOpen(false)}
+              models={data.models || []}
+              categories={data.categories || []}
+              collections={data.collections || []}
+              onApplyPriceUpdates={handleApplyMatchedPricesFromApp}
+              onImportNewModels={handleImportNewModelsFromApp}
+              t={t}
+              lang={lang}
+            />
+          </Suspense>
+        )}
 
       </div>
 
-      {/* PRINT ENGINE: Rendered as direct child, fully visible exclusively during print */}
-      <PrintSheet
-        modelsToPrint={modelsToPrint.length > 0 ? modelsToPrint : (data.models || [])}
-        categories={data.categories || []}
-        collections={data.collections || []}
-        logoUrl={data.settings?.logoUrl || ''}
-        logoSubtitle={data.settings?.logoSubtitle || 'SULAIMANIYAH'}
-        statusColors={data.settings?.customItemTypeColors || {}}
-        categoryColors={data.settings?.categoryColors || {}}
-        t={t}
-        lang={lang}
-      />
+      {/* PRINT ENGINE: Mounted strictly on demand when printing so 139 print images never download on page load */}
+      {modelsToPrint.length > 0 && (
+        <Suspense fallback={null}>
+          <PrintSheet
+            modelsToPrint={modelsToPrint}
+            categories={data.categories || []}
+            collections={data.collections || []}
+            logoUrl={data.settings?.logoUrl || ''}
+            logoSubtitle={data.settings?.logoSubtitle || 'SULAIMANIYAH'}
+            statusColors={data.settings?.customItemTypeColors || {}}
+            categoryColors={data.settings?.categoryColors || {}}
+            t={t}
+            lang={lang}
+          />
+        </Suspense>
+      )}
 
     </div>
   );

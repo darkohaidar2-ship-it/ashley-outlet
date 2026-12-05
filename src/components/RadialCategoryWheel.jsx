@@ -321,13 +321,13 @@ export default function RadialCategoryWheel({
   setActiveTab,
   lang = 'ku'
 }) {
-  // Extract top showcase images for ambient background slideshow
+  // Extract up to 5 showcase images for ambient background slideshow (keeps initial egress lightweight)
   const showcaseImages = useMemo(() => {
     if (!models || models.length === 0) return [];
     return models
       .filter(m => m.image && typeof m.image === 'string' && m.image.startsWith('http'))
       .map(m => getOptimizedImageUrl(m.image, 'hero'))
-      .slice(0, 16);
+      .slice(0, 5);
   }, [models]);
 
   const [slideIdx, setSlideIdx] = useState(0);
