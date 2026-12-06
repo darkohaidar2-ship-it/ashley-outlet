@@ -268,7 +268,7 @@ export default function FilterBar({
                 onChange={(e) => setSortBy(e.target.value)}
                 aria-label={t.sortBy || 'سۆرت'}
                 style={isVelvetStore ? { color: '#fef3c7', colorScheme: 'dark' } : undefined}
-                className={`bg-transparent text-xs font-normal outline-none cursor-pointer pe-1 py-0.5 ${isVelvetStore ? 'text-amber-100 [&>option]:bg-[#2b0409] [&>option]:text-white' : 'text-slate-700'}`}
+                className={`bg-transparent text-xs font-normal outline-none cursor-pointer pe-1 py-0.5 ${isVelvetStore ? 'velvet-dark-field text-amber-100 [&>option]:bg-[#2b0409] [&>option]:text-white' : 'text-slate-700'}`}
               >
                 <option value="name-asc">{t.sortAZ || 'A ➔ Z (ئەلفوبێ)'}</option>
                 <option value="name-desc">{t.sortZA || 'Z ➔ A (پێچەوانە)'}</option>
@@ -286,11 +286,11 @@ export default function FilterBar({
       {/* 3. SUB-BAR: Active Collections (if category selected) & Status Filter Chips */}
       <div className={`flex items-center justify-between gap-2 flex-wrap pt-1.5 border-t ${isVelvetStore ? 'border-white/10' : 'border-slate-200/60'}`}>
         
-        {/* Status Filters Strip (دۆخی کاڵا: ستۆک، ئاوتلێت، یەدەگ...) - ONLY for Outlet / All */}
+        {/* Status Filters Strip (دۆخی کاڵا: ستۆک، ئاوتلێت، یەدەگ...) - ONLY for Outlet / All, hides BF status from public storefront */}
         {campaign !== 'black_friday' && campaign !== 'christmas' && setSelectedStatus && customStatuses && customStatuses.length > 0 && (
           <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none flex-wrap">
-            <span className="text-[11px] font-black text-slate-500 shrink-0 flex items-center gap-1 px-1">
-              <Tag className="w-3.5 h-3.5 text-slate-400" />
+            <span className={`text-[11px] font-black shrink-0 flex items-center gap-1 px-1 ${isVelvetStore ? 'text-amber-200/80' : 'text-slate-500'}`}>
+              <Tag className={`w-3.5 h-3.5 ${isVelvetStore ? 'text-amber-300' : 'text-slate-400'}`} />
               <span>دۆخی کاڵا:</span>
             </span>
 
@@ -300,22 +300,35 @@ export default function FilterBar({
               onClick={() => setSelectedStatus('all')}
               className={`shrink-0 px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
                 selectedStatus === 'all'
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+                  ? (isVelvetStore ? 'bg-amber-400 text-slate-950' : 'bg-slate-900 text-white')
+                  : (isVelvetStore ? 'bg-white/10 text-white hover:bg-white/20 border border-white/15' : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200')
               }`}
             >
               <span>هەموو</span>
               <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                selectedStatus === 'all' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
+                selectedStatus === 'all'
+                  ? (isVelvetStore ? 'bg-slate-950/15 text-slate-950' : 'bg-white/20 text-white')
+                  : (isVelvetStore ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-500')
               }`}>
-                {totalCount}
+                {campaign === 'outlet' ? outletCount : totalCount}
               </span>
             </button>
 
-            {/* Each Status Pill */}
-            {customStatuses.map((st) => {
+            {/* Each Status Pill (excludes retired Black Friday status for non-admins) */}
+            {customStatuses
+              .filter((st) => {
+                if (isAdmin || campaign === 'black_friday') return true;
+                const low = (st || '').toLowerCase();
+                return !low.includes('بلاک فرایدەی') && !low.includes('black friday');
+              })
+              .map((st) => {
               const isSelected = selectedStatus === st;
-              const count = models.filter(m => (m.itemType || (m.sku && m.sku !== m.name ? m.sku : '')) === st).length;
+              const count = models.filter(m => {
+                const isBFItem = (m.itemType || m.sku || '').toLowerCase().includes('بلاک فرایدەی') || (m.itemType || m.sku || '').toLowerCase().includes('black friday');
+                if (campaign === 'outlet' && isBFItem) return false;
+                return (m.itemType || (m.sku && m.sku !== m.name ? m.sku : '')) === st;
+              }).length;
+              if (count === 0 && !isAdmin) return null;
               const color = getStatusColor(st, statusColors);
 
               return (
