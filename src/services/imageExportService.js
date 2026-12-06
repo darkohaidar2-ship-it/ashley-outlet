@@ -77,21 +77,30 @@ export function triggerFileDownload(blobOrUrl, filename) {
   }
 }
 
+function getExtFromBlob(blob, fallbackUrl = '') {
+  const mime = (blob?.type || '').toLowerCase();
+  if (mime.includes('webp') || /\.webp(\?|$)/i.test(fallbackUrl)) return 'webp';
+  if (mime.includes('png') || /\.png(\?|$)/i.test(fallbackUrl)) return 'png';
+  return 'jpg';
+}
+
 /**
  * Download a single model's image named after the model
  */
 export async function downloadModelImage(model) {
   if (!model || !model.image) return false;
   const rawName = model.name ? `${model.name}${model.sku ? ' - ' + model.sku : ''}` : `Model_${model.id}`;
-  const filename = `${sanitizeFileName(rawName)}.jpg`;
+  const baseSafeName = sanitizeFileName(rawName);
 
   try {
     const blob = await fetchImageBlob(model.image);
-    triggerFileDownload(blob, filename);
+    const ext = getExtFromBlob(blob, model.image);
+    triggerFileDownload(blob, `${baseSafeName}.${ext}`);
     return true;
   } catch (err) {
     console.warn('Blob download failed, using direct anchor fallback:', err);
-    triggerFileDownload(getOriginalImageUrl(model.image), filename);
+    const ext = getExtFromBlob(null, model.image);
+    triggerFileDownload(getOriginalImageUrl(model.image), `${baseSafeName}.${ext}`);
     return true;
   }
 }
@@ -116,16 +125,8 @@ export async function downloadAllImagesAsZip(models, onProgress) {
   for (let i = 0; i < validModels.length; i++) {
     const model = validModels[i];
     const rawName = model.name ? `${model.name}${model.sku ? ' - ' + model.sku : ''}` : `Model_${model.id}`;
-    const baseSafeName = sanitizeFileName(rawName);
-
     // Ensure unique filenames within ZIP
-    let finalName = `${baseSafeName}.jpg`;
-    let counter = 1;
-    while (usedNames.has(finalName.toLowerCase())) {
-      finalName = `${baseSafeName}_${counter}.jpg`;
-      counter++;
-    }
-    usedNames.add(finalName.toLowerCase());
+    const baseSafeName = sanitizeFileName(rawName);
 
     if (onProgress) {
       onProgress(i + 1, validModels.length, model.name || `Model ${i + 1}`);
@@ -133,6 +134,14 @@ export async function downloadAllImagesAsZip(models, onProgress) {
 
     try {
       const blob = await fetchImageBlob(model.image);
+      const ext = getExtFromBlob(blob, model.image);
+      let finalName = `${baseSafeName}.${ext}`;
+      let counter = 1;
+      while (usedNames.has(finalName.toLowerCase())) {
+        finalName = `${baseSafeName}_${counter}.${ext}`;
+        counter++;
+      }
+      usedNames.add(finalName.toLowerCase());
       folder.file(finalName, blob);
       successCount++;
     } catch (err) {
