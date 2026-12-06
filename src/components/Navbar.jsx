@@ -158,7 +158,7 @@ export default function Navbar({
                 }
               }}
               placeholder={t.searchPlaceholder || 'گەڕان...'}
-              className={`w-full ps-8.5 pe-8 py-2 rounded-full text-xs font-medium outline-none transition-all shadow-2xs ${
+              className={`w-full ps-9 pe-8 py-2 rounded-full text-xs font-medium outline-none transition-all shadow-2xs ${
                 isVelvet
                   ? 'bg-black/35 hover:bg-black/45 focus:bg-black/60 border border-amber-300/25 focus:border-amber-300 text-white placeholder-amber-100/50'
                   : 'bg-slate-100 hover:bg-slate-200/60 focus:bg-white border border-transparent focus:border-blue-500 text-slate-800 placeholder-slate-400'

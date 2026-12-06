@@ -267,7 +267,8 @@ export default function FilterBar({
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
                 aria-label={t.sortBy || 'سۆرت'}
-                className={`bg-transparent text-xs font-normal outline-none cursor-pointer pe-1 py-0.5 ${isVelvetStore ? 'text-white [&>option]:text-slate-900' : 'text-slate-700'}`}
+                style={isVelvetStore ? { color: '#fef3c7', colorScheme: 'dark' } : undefined}
+                className={`bg-transparent text-xs font-normal outline-none cursor-pointer pe-1 py-0.5 ${isVelvetStore ? 'text-amber-100 [&>option]:bg-[#2b0409] [&>option]:text-white' : 'text-slate-700'}`}
               >
                 <option value="name-asc">{t.sortAZ || 'A ➔ Z (ئەلفوبێ)'}</option>
                 <option value="name-desc">{t.sortZA || 'Z ➔ A (پێچەوانە)'}</option>
