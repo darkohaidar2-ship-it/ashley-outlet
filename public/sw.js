@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ashley-outlet-v7';
+const CACHE_NAME = 'ashley-outlet-v8';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',

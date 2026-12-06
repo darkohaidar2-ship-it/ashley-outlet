@@ -1095,7 +1095,9 @@ export default function App() {
             className={`px-4 py-3 rounded-2xl font-bold text-xs border transition-all cursor-pointer ${
               campaign === 'black_friday'
                 ? 'border-orange-500/40 text-orange-300 hover:bg-orange-500/10'
-                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                : seasonalTheme === 'christmas_velvet' && !useAdminShell
+                  ? 'border-amber-300/35 bg-black/35 text-amber-100 hover:bg-black/50'
+                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
             }`}
           >
             هەمووی نیشان بدە ({filteredModels.length})
@@ -1125,7 +1127,7 @@ export default function App() {
         setActiveTab={setActiveTab}
         lang={lang}
         seasonalTheme={seasonalTheme}
-        setSeasonalTheme={setSeasonalTheme}
+        setSeasonalTheme={handleSetSeasonalTheme}
         onOpenStudio={() => handleOpenStudio(null)}
       />
     </div>
