@@ -594,3 +594,55 @@
     animation: none !important;
   }
 }
+
+/* ===================================================
+   CHRISTMAS CUSTOM CURSOR & 3D SHOWCASE CARD DEPTH
+   =================================================== */
+@media (pointer: fine) {
+  .christmas-cursor-theme {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M3 2 L20 11 L12 14 L9 23 Z' fill='%23fbbf24' stroke='%237a0e19' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M21 15 L22.5 18 L25.5 19.5 L22.5 21 L21 24 L19.5 21 L16.5 19.5 L19.5 18 Z' fill='%23fef08a' stroke='%23b45309' stroke-width='0.7'/%3E%3Ccircle cx='25' cy='25' r='2.5' fill='%23dc2626' stroke='%23fde68a' stroke-width='0.8'/%3E%3C/svg%3E") 3 2, auto;
+  }
+
+  .christmas-cursor-theme a,
+  .christmas-cursor-theme button,
+  .christmas-cursor-theme select,
+  .christmas-cursor-theme label[for],
+  .christmas-cursor-theme [role='button'],
+  .christmas-cursor-theme .cursor-pointer {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M4 2 L22 11 L13.5 14 L10.5 23.5 Z' fill='%23dc2626' stroke='%23fde047' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M22 15 L23.5 18 L26.5 19.5 L23.5 21 L22 24 L20.5 21 L17.5 19.5 L20.5 18 Z' fill='%23fde047'/%3E%3Cpath d='M16 25 C19 22 23 22 25 25 C22 27 19 27 16 25 Z' fill='%2316a34a'/%3E%3C/svg%3E") 4 2, pointer;
+  }
+
+  .christmas-cursor-theme input,
+  .christmas-cursor-theme textarea {
+    cursor: text;
+  }
+}
+
+.christmas-card-stage {
+  perspective: 1100px;
+}
+
+.christmas-card-3d {
+  transform-style: preserve-3d;
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 380ms cubic-bezier(0.22, 1, 0.36, 1), border-color 280ms ease;
+  will-change: transform;
+}
+
+.christmas-card-layer-img {
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-style: preserve-3d;
+}
+
+.christmas-leaf-ornament {
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), filter 350ms ease;
+  transform-style: preserve-3d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-card-3d,
+  .christmas-card-layer-img,
+  .christmas-leaf-ornament {
+    transition: none !important;
+    transform: none !important;
+  }
+}

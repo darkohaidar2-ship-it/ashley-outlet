@@ -1254,6 +1254,8 @@ export default function App() {
 
   return (
     <div className={`min-h-screen flex flex-col transition-colors duration-500 selection:bg-orange-500 selection:text-white ${
+      seasonalTheme !== 'classic' ? 'christmas-cursor-theme' : ''
+    } ${
       campaign === 'black_friday'
         ? 'bg-[#0b0b0e] text-slate-100'
         : seasonalTheme === 'christmas_velvet'

@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import React, { memo, useState, useRef } from 'react';
 import { Printer, Edit3, Trash2, ImageOff, Sparkles, Gift } from 'lucide-react';
 import { getStatusBadgeStyle } from '../utils/statusColors';
 import { getOptimizedImageUrl } from '../utils/imageUrl';
@@ -24,11 +24,40 @@ function ProductCard({
   onDelete
 }) {
   const isBF = isBlackFriday;
+  const cardRef = useRef(null);
+  const [isCardHovered, setIsCardHovered] = useState(false);
+  const [isLeafHovered, setIsLeafHovered] = useState(false);
+  const showChristmasLeaf = !isBF && seasonalTheme !== 'classic';
 
   // Pre-cache full image on hover/touch so modal opens instantaneously with 0ms delay
   const handlePreloadHero = () => {
     if (model.image) {
       preloadAndCacheImage(getOptimizedImageUrl(model.image, 'hero'));
+    }
+  };
+
+  // GPU-smooth 3D mouse tilt without React re-renders
+  const handleCardMouseMove = (e) => {
+    if (!showChristmasLeaf || !cardRef.current) return;
+    if (typeof window !== 'undefined' && !window.matchMedia?.('(pointer: fine)').matches) return;
+    const rect = cardRef.current.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width - 0.5;
+    const py = (e.clientY - rect.top) / rect.height - 0.5;
+    cardRef.current.style.setProperty('--rx', `${(-py * 8).toFixed(2)}deg`);
+    cardRef.current.style.setProperty('--ry', `${(px * 8).toFixed(2)}deg`);
+  };
+
+  const handleCardMouseEnter = () => {
+    handlePreloadHero();
+    setIsCardHovered(true);
+  };
+
+  const handleCardMouseLeave = () => {
+    setIsCardHovered(false);
+    setIsLeafHovered(false);
+    if (cardRef.current) {
+      cardRef.current.style.setProperty('--rx', '0deg');
+      cardRef.current.style.setProperty('--ry', '0deg');
     }
   };
 
@@ -44,25 +73,118 @@ function ProductCard({
 
   const isOutOfStock = !model.stock || model.stock <= 0;
 
+  // Dynamic 3D Pop-Out transform (extra dramatic when hovering the Pine Leaf itself)
+  const cardTransformStyle = showChristmasLeaf
+    ? {
+        transform: isLeafHovered
+          ? 'rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-10px) scale(1.075)'
+          : isCardHovered
+            ? 'rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-6px) scale(1.045)'
+            : 'rotateX(0deg) rotateY(0deg) translateY(0px) scale(1)',
+      }
+    : undefined;
+
   return (
-    <div
-      onMouseEnter={handlePreloadHero}
-      onTouchStart={handlePreloadHero}
-      className={`group relative flex flex-col rounded-3xl p-2 transition-all duration-300 ${
-        isBF
-          ? 'bg-gradient-to-b from-[#191922] via-[#14141b] to-[#0c0c10] border-2 border-orange-500/40 hover:border-amber-400 shadow-[0_8px_30px_rgba(0,0,0,0.6)] hover:shadow-[0_20px_50px_-10px_rgba(255,107,0,0.45)] text-white ring-1 ring-amber-400/20'
-          : seasonalTheme === 'christmas_velvet'
-            ? 'bg-white border border-rose-300/80 shadow-[0_6px_22px_-12px_rgba(153,27,27,0.28)] hover:border-amber-400 hover:shadow-[0_18px_40px_-16px_rgba(180,83,9,0.35)] text-slate-900 ring-1 ring-amber-400/20'
-            : seasonalTheme === 'christmas_frost'
-              ? 'bg-white border border-sky-300/80 shadow-[0_6px_22px_-12px_rgba(2,132,199,0.24)] hover:border-rose-400 hover:shadow-[0_18px_40px_-16px_rgba(220,38,38,0.28)] text-slate-900'
-              : 'bg-white border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-blue-200 hover:shadow-[0_20px_40px_-20px_rgba(37,99,235,0.35)] text-slate-900'
-      }`}
-    >
+    <div className={`christmas-card-stage relative ${isCardHovered || isLeafHovered ? 'z-30' : 'z-0'}`}>
+      <div
+        ref={cardRef}
+        onMouseEnter={handleCardMouseEnter}
+        onMouseMove={handleCardMouseMove}
+        onMouseLeave={handleCardMouseLeave}
+        onTouchStart={handlePreloadHero}
+        style={cardTransformStyle}
+        className={`christmas-card-3d group relative flex flex-col rounded-3xl p-2 ${
+          isBF
+            ? 'bg-gradient-to-b from-[#191922] via-[#14141b] to-[#0c0c10] border-2 border-orange-500/40 hover:border-amber-400 shadow-[0_8px_30px_rgba(0,0,0,0.6)] hover:shadow-[0_20px_50px_-10px_rgba(255,107,0,0.45)] text-white ring-1 ring-amber-400/20'
+            : seasonalTheme === 'christmas_velvet'
+              ? isLeafHovered
+                ? 'bg-white border-2 border-amber-400 ring-2 ring-amber-300/60 shadow-[0_32px_68px_-14px_rgba(0,0,0,0.82),0_0_28px_rgba(251,191,36,0.38)] text-slate-900'
+                : 'bg-white border border-rose-300/80 shadow-[0_8px_28px_-12px_rgba(0,0,0,0.5)] hover:border-amber-400 hover:shadow-[0_24px_52px_-14px_rgba(0,0,0,0.75),0_0_20px_rgba(251,191,36,0.25)] text-slate-900 ring-1 ring-amber-400/20'
+              : seasonalTheme === 'christmas_frost'
+                ? 'bg-white border border-sky-300/80 shadow-[0_6px_22px_-12px_rgba(2,132,199,0.24)] hover:border-rose-400 hover:shadow-[0_18px_40px_-16px_rgba(220,38,38,0.28)] text-slate-900'
+                : 'bg-white border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-blue-200 hover:shadow-[0_20px_40px_-20px_rgba(37,99,235,0.35)] text-slate-900'
+        }`}
+      >
+        {/* Interactive 3D Christmas Pine & Holly Leaf Ornament on Card Corner */}
+        {showChristmasLeaf && (
+          <div
+            role="button"
+            tabIndex={-1}
+            aria-label="گەڵای کریسمس - پیشاندانی ٣ دووری"
+            onMouseEnter={() => setIsLeafHovered(true)}
+            onMouseLeave={() => setIsLeafHovered(false)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenDetails(model);
+            }}
+            style={{
+              transform: isLeafHovered
+                ? 'translateZ(56px) scale(1.36) rotate(-12deg) translateY(-5px)'
+                : isCardHovered
+                  ? 'translateZ(40px) scale(1.18) rotate(-6deg) translateY(-2px)'
+                  : 'translateZ(18px) scale(1) rotate(0deg)',
+            }}
+            className="christmas-leaf-ornament absolute -top-2.5 -end-2.5 z-30 cursor-pointer select-none pointer-events-auto drop-shadow-[0_8px_14px_rgba(0,0,0,0.45)]"
+            title="ماوس بخەرە سەر گەڵاکە بۆ گەورەبوونی ٣ دووری"
+          >
+            <svg width="46" height="46" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id={`leaf-a-${model.id}`} x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#22c55e" />
+                  <stop offset="55%" stopColor="#15803d" />
+                  <stop offset="100%" stopColor="#064e3b" />
+                </linearGradient>
+                <linearGradient id={`leaf-b-${model.id}`} x1="1" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#34d399" />
+                  <stop offset="60%" stopColor="#059669" />
+                  <stop offset="100%" stopColor="#022c22" />
+                </linearGradient>
+              </defs>
+              {/* Back Pine Sprig */}
+              <path
+                d="M46 12 C34 10 22 18 16 30 C24 26 36 25 46 12 Z"
+                fill={`url(#leaf-b-${model.id})`}
+                stroke="#fde68a"
+                strokeWidth="0.9"
+                strokeOpacity="0.6"
+              />
+              {/* Main Sculpted Holly Leaf */}
+              <path
+                d="M52 24 C42 20 38 15 32 10 C31 18 25 22 18 24 C23 29 22 36 16 42 C24 41 31 44 36 52 C40 43 45 38 54 36 C49 32 49 28 52 24 Z"
+                fill={`url(#leaf-a-${model.id})`}
+                stroke="#14532d"
+                strokeWidth="1.2"
+              />
+              {/* Leaf Vein Highlight */}
+              <path d="M21 38 Q34 29 49 26" stroke="#86efac" strokeWidth="1.3" strokeLinecap="round" opacity="0.8" />
+              {/* Three 3D Crimson Glossy Berries */}
+              <circle cx="38" cy="30" r="5" fill="#dc2626" stroke="#7f1d1d" strokeWidth="0.8" />
+              <circle cx="36.5" cy="28.3" r="1.5" fill="#fecaca" />
+              <circle cx="45.5" cy="35.5" r="4.5" fill="#b91c1c" stroke="#7f1d1d" strokeWidth="0.8" />
+              <circle cx="44.2" cy="34" r="1.3" fill="#fecaca" />
+              <circle cx="34" cy="37.5" r="4.2" fill="#ef4444" stroke="#7f1d1d" strokeWidth="0.8" />
+              <circle cx="32.8" cy="36.1" r="1.2" fill="#fee2e2" />
+              {/* Subtle Gold Sparkle */}
+              <path d="M51 12 L52.3 15 L55.3 16.3 L52.3 17.6 L51 20.6 L49.7 17.6 L46.7 16.3 L49.7 15 Z" fill="#fde047" />
+            </svg>
+          </div>
+        )}
 
       {/* Image with badges */}
       <div
         onClick={() => onOpenDetails(model)}
-        className={`relative aspect-square w-full rounded-[20px] overflow-hidden cursor-pointer flex items-center justify-center ${
+        style={
+          showChristmasLeaf
+            ? {
+                transform: isLeafHovered
+                  ? 'translateZ(26px) scale(1.035)'
+                  : isCardHovered
+                    ? 'translateZ(18px) scale(1.02)'
+                    : 'translateZ(0px) scale(1)',
+              }
+            : undefined
+        }
+        className={`christmas-card-layer-img relative aspect-square w-full rounded-[20px] overflow-hidden cursor-pointer flex items-center justify-center ${
           isBF ? 'bg-black/80 border border-orange-500/20' : 'bg-slate-100'
         }`}
       >
@@ -291,6 +413,7 @@ function ProductCard({
       </div>
 
       {/* Footer closed above */}
+      </div>
     </div>
   );
 }
