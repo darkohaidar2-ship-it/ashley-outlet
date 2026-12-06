@@ -798,7 +798,8 @@ export default function AdminModal({
                 customItemTypeColors: customStatusColors,
                 categoryColors: customCategoryColors,
                 currency: currencyChoice,
-                logoSubtitle: logoSubtitle
+                logoSubtitle: logoSubtitle,
+                christmasConfig: settings?.christmasConfig
               };
 
               if (onSaveSettings) {

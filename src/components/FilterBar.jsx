@@ -26,12 +26,24 @@ export default function FilterBar({
   setCampaign,
   bfCount = 0,
   outletCount = 0,
+  christmasCount = 0,
+  christmasCategories = [],
+  onOpenCurator,
   embedded = false
 }) {
-  // Collections that belong to current category
-  const relevantCollections = selectedCategory === 'all'
+  // Collections that belong to current category (maps xmas-* categories via sourceCategoryId when available)
+  const resolvedCatId = React.useMemo(() => {
+    if (selectedCategory === 'all') return 'all';
+    if (campaign === 'christmas') {
+      const xCat = (christmasCategories || []).find((c) => c.id === selectedCategory);
+      return xCat?.sourceCategoryId || 'all';
+    }
+    return selectedCategory;
+  }, [selectedCategory, campaign, christmasCategories]);
+
+  const relevantCollections = resolvedCatId === 'all'
     ? collections
-    : collections.filter(c => c.categoryId === selectedCategory);
+    : collections.filter(c => c.categoryId === resolvedCatId);
 
   const getCategoryName = (cat) => {
     if (lang === 'ku') return cat.name_ku || cat.name;
@@ -71,9 +83,32 @@ export default function FilterBar({
           </div>
         )}
 
-        {/* Campaign Switcher (هەمووی / ئاوتلێت / بلاک فرایدەی) */}
+        {/* Campaign Switcher (کریسمس / هەمووی / ئاوتلێت / بلاک فرایدەی) */}
         {setCampaign && (
-          <div className="flex items-center p-0.5 bg-slate-100 rounded-2xl border border-slate-200/80 shadow-2xs shrink-0">
+          <div className="flex items-center p-0.5 bg-slate-100 rounded-2xl border border-slate-200/80 shadow-2xs shrink-0 flex-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                setCampaign('christmas');
+                if (setSelectedCategory) setSelectedCategory('all');
+                if (setSelectedCollection) setSelectedCollection('all');
+                if (setSelectedStatus) setSelectedStatus('all');
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                campaign === 'christmas'
+                  ? 'bg-gradient-to-r from-[#7a0e19] to-rose-700 text-amber-200 shadow-sm font-black'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+              title="بەشەکانی کریسمس"
+            >
+              <span>🎄 کریسمس</span>
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+                campaign === 'christmas' ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-600'
+              }`}>
+                {christmasCount}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -167,11 +202,17 @@ export default function FilterBar({
 
       </div>
 
-      {/* 2. DEDICATED CATEGORY FILTER CHIPS: Strictly Separates Outlet from Black Friday Sets */}
+      {/* 2. DEDICATED CATEGORY FILTER CHIPS: Christmas / Black Friday / Outlet */}
       {setSelectedCategory && (
         <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-1">
           <span className="text-[11px] font-normal text-slate-500 shrink-0 flex items-center gap-1 px-1">
-            <span>{campaign === 'black_friday' ? 'سێتەکانی بلاک فرایدەی:' : 'بەشەکانی ئاوتلێت:'}</span>
+            <span>
+              {campaign === 'christmas'
+                ? 'بەشەکانی کریسمس:'
+                : campaign === 'black_friday'
+                  ? 'سێتەکانی بلاک فرایدەی:'
+                  : 'بەشەکانی ئاوتلێت:'}
+            </span>
           </span>
 
           {/* All button */}
@@ -183,30 +224,42 @@ export default function FilterBar({
             }}
             className={`shrink-0 px-3 py-1 rounded-full text-xs font-normal transition-all cursor-pointer flex items-center gap-1.5 ${
               selectedCategory === 'all'
-                ? (campaign === 'black_friday' ? 'bg-amber-400 text-black shadow-xs font-normal' : 'bg-slate-900 text-white shadow-xs font-normal')
+                ? (campaign === 'black_friday'
+                    ? 'bg-amber-400 text-black shadow-xs font-normal'
+                    : campaign === 'christmas'
+                      ? 'bg-[#7a0e19] text-amber-200 shadow-xs font-normal'
+                      : 'bg-slate-900 text-white shadow-xs font-normal')
                 : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
             }`}
           >
-            <span>{campaign === 'black_friday' ? 'هەموو سێتەکان' : (campaign === 'outlet' ? 'هەموو ئاوتلێت' : 'هەمووی')}</span>
+            <span>
+              {campaign === 'christmas'
+                ? 'هەموو کریسمس'
+                : campaign === 'black_friday'
+                  ? 'هەموو سێتەکان'
+                  : (campaign === 'outlet' ? 'هەموو ئاوتلێت' : 'هەمووی')}
+            </span>
           </button>
 
           {/* Categories tailored to campaign */}
-          {(campaign === 'black_friday'
-            ? [
-                { id: 'cat-1789155949761', name: 'سێتی دانیشتن' },
-                { id: 'cat-1789142347391', name: 'سێتی کۆڕنەر' },
-                { id: 'cat-1792925556263', name: 'سێتی نووستن' },
-                { id: 'cat-dining-room', name: 'سێتی نانخواردن' },
-                { id: 'cat-sehpa', name: 'سێتی تەپڵەک و سێپایە' },
-                { id: 'cat-tv-vitrine', name: 'سێتی فاترین و تیڤی' }
-              ]
-            : [
-                { id: 'cat-1789155949761', name: 'دانیشتن / قەنەفە' },
-                { id: 'cat-1789142347391', name: 'کۆڕنەر' },
-                { id: 'cat-1792925556263', name: 'ژووری نووستن' },
-                { id: 'cat-sehpa', name: 'سێپایە' },
-                { id: 'cat-tv-vitrine', name: 'فاترین و تیڤی' }
-              ]
+          {(campaign === 'christmas'
+            ? christmasCategories
+            : campaign === 'black_friday'
+              ? [
+                  { id: 'cat-1789155949761', name: 'سێتی دانیشتن' },
+                  { id: 'cat-1789142347391', name: 'سێتی کۆڕنەر' },
+                  { id: 'cat-1792925556263', name: 'سێتی نووستن' },
+                  { id: 'cat-dining-room', name: 'سێتی نانخواردن' },
+                  { id: 'cat-sehpa', name: 'سێتی تەپڵەک و سێپایە' },
+                  { id: 'cat-tv-vitrine', name: 'سێتی فاترین و تیڤی' }
+                ]
+              : [
+                  { id: 'cat-1789155949761', name: 'دانیشتن / قەنەفە' },
+                  { id: 'cat-1789142347391', name: 'کۆڕنەر' },
+                  { id: 'cat-1792925556263', name: 'ژووری نووستن' },
+                  { id: 'cat-sehpa', name: 'سێپایە' },
+                  { id: 'cat-tv-vitrine', name: 'فاترین و تیڤی' }
+                ]
           ).map((c) => {
             const isCatSelected = selectedCategory === c.id;
             return (
@@ -219,7 +272,11 @@ export default function FilterBar({
                 }}
                 className={`shrink-0 px-3 py-1 rounded-full text-xs font-normal transition-all cursor-pointer flex items-center gap-1.5 ${
                   isCatSelected
-                    ? (campaign === 'black_friday' ? 'bg-amber-400 text-black shadow-xs ring-1 ring-amber-500' : 'bg-red-600 text-white shadow-xs')
+                    ? (campaign === 'black_friday'
+                        ? 'bg-amber-400 text-black shadow-xs ring-1 ring-amber-500'
+                        : campaign === 'christmas'
+                          ? 'bg-rose-700 text-white shadow-xs ring-1 ring-amber-400'
+                          : 'bg-red-600 text-white shadow-xs')
                     : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
                 }`}
               >
@@ -227,14 +284,24 @@ export default function FilterBar({
               </button>
             );
           })}
+
+          {campaign === 'christmas' && onOpenCurator && (
+            <button
+              type="button"
+              onClick={onOpenCurator}
+              className="shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 cursor-pointer transition-colors"
+            >
+              ⚙️ دیاریکردنی مۆدێل و بەشەکان
+            </button>
+          )}
         </div>
       )}
 
       {/* 3. SUB-BAR: Active Collections (if category selected) & Status Filter Chips */}
       <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-slate-200/60">
         
-        {/* Status Filters Strip (دۆخی کاڵا: ستۆک، ئاوتلێت، یەدەگ...) - ONLY for Outlet, completely hidden in Black Friday */}
-        {campaign !== 'black_friday' && setSelectedStatus && customStatuses && customStatuses.length > 0 && (
+        {/* Status Filters Strip (دۆخی کاڵا: ستۆک، ئاوتلێت، یەدەگ...) - ONLY for Outlet / All */}
+        {campaign !== 'black_friday' && campaign !== 'christmas' && setSelectedStatus && customStatuses && customStatuses.length > 0 && (
           <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none flex-wrap">
             <span className="text-[11px] font-black text-slate-500 shrink-0 flex items-center gap-1 px-1">
               <Tag className="w-3.5 h-3.5 text-slate-400" />

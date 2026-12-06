@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { Printer, Edit3, Trash2, ImageOff, Sparkles } from 'lucide-react';
+import { Printer, Edit3, Trash2, ImageOff, Sparkles, Gift } from 'lucide-react';
 import { getStatusBadgeStyle } from '../utils/statusColors';
 import { getOptimizedImageUrl } from '../utils/imageUrl';
 import { preloadAndCacheImage } from '../utils/imageLocalCache';
@@ -13,10 +13,12 @@ function ProductCard({
   isAdmin,
   statusColors = {},
   isBlackFriday = false,
+  isChristmasModel = false,
   seasonalTheme = 'classic',
   onOpenDetails,
   onOpenSlideshow,
   onOpenStudio,
+  onToggleChristmas,
   onPrintSingle,
   onEdit,
   onDelete
@@ -106,6 +108,13 @@ function ProductCard({
           <div className="absolute top-2.5 start-2.5 bg-amber-400 text-slate-900 font-black text-xs px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1">
             <span className="font-mono">{discountPercent}%-</span>
             <span className="text-[10px] font-bold opacity-80">داشکاندن</span>
+          </div>
+        )}
+
+        {/* Christmas Badge when curated into Christmas section */}
+        {isChristmasModel && (
+          <div className="absolute bottom-2.5 end-2.5 bg-[#7a0e19]/90 backdrop-blur-md border border-amber-300/60 text-amber-200 px-2.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 shadow-sm">
+            <span>🎄 کریسمس</span>
           </div>
         )}
 
@@ -213,6 +222,22 @@ function ProductCard({
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
+            {isAdmin && onToggleChristmas && (
+              <button
+                type="button"
+                onClick={() => onToggleChristmas(model)}
+                className={`p-2 active:scale-95 rounded-xl transition-colors cursor-pointer border ${
+                  isChristmasModel
+                    ? 'bg-emerald-600 text-white border-emerald-500 shadow-xs'
+                    : isBF
+                      ? 'text-neutral-300 hover:text-amber-300 bg-neutral-900 hover:bg-neutral-800 border-neutral-800'
+                      : 'text-slate-500 hover:text-emerald-700 bg-slate-100 hover:bg-emerald-50 border-slate-200/70'
+                }`}
+                title={isChristmasModel ? 'لابردن لە کریسمس' : 'زیادکردن بۆ کریسمس 🎄'}
+              >
+                <Gift className="w-4 h-4" />
+              </button>
+            )}
             {onOpenStudio && (
               <button
                 type="button"

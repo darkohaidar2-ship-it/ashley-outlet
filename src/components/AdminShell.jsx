@@ -14,7 +14,8 @@ import {
   Search,
   X,
   Menu,
-  Sparkles
+  Sparkles,
+  Gift
 } from 'lucide-react';
 
 const L = (lang, ku, ar, en) => (lang === 'ar' ? ar : lang === 'en' ? en : ku);
@@ -62,6 +63,7 @@ export default function AdminShell({
   openPriceMatcherModal,
   openInstallModal,
   openStudioModal,
+  openCuratorModal,
   seasonalTheme = 'classic',
   setSeasonalTheme,
   onBatchPrint,
@@ -124,6 +126,9 @@ export default function AdminShell({
         <NavItem icon={Printer} label={t.print || L(lang, 'چاپکردن', 'طباعة', 'Print')} badge={filteredCount} onClick={go(onBatchPrint)} />
       )}
       <NavItem icon={Sliders} label={t.settings || L(lang, 'ڕێکخستنەکان', 'الإعدادات', 'Settings')} onClick={go(openSettingsModal)} />
+      {openCuratorModal && (
+        <NavItem icon={Gift} label={L(lang, 'مۆدێل و بەشەکانی کریسمس', 'منتجات الكريسماس', 'Curate Christmas')} onClick={go(openCuratorModal)} />
+      )}
       {openStudioModal && (
         <NavItem icon={Sparkles} label={L(lang, 'ستۆدیۆی پۆستەری سەری ساڵ 🎄', 'استوديو ملصقات رأس السنة 🎄', 'Holiday Studio 🎄')} onClick={go(openStudioModal)} />
       )}

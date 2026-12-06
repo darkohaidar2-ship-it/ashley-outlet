@@ -502,3 +502,87 @@
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
+
+/* Christmas Hero Wheel: Sleigh glide, Reindeer prance & Tree fairy light shimmer */
+@keyframes sleighFloat {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-9px) rotate(-0.8deg);
+  }
+}
+
+@keyframes reindeerPrance {
+  0%, 100% {
+    transform: translateY(0px) rotate(-2deg) scale(1);
+  }
+  25% {
+    transform: translateY(-10px) rotate(3deg) scale(1.02);
+  }
+  50% {
+    transform: translateY(-3px) rotate(0deg) scale(1);
+  }
+  75% {
+    transform: translateY(-12px) rotate(-3deg) scale(1.02);
+  }
+}
+
+@keyframes reindeerPranceAlt {
+  0%, 100% {
+    transform: translateY(-6px) rotate(2deg) scale(1.01);
+  }
+  50% {
+    transform: translateY(4px) rotate(-3deg) scale(0.99);
+  }
+}
+
+@keyframes xmasTreeTwinkle {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes magicOrbOrbit {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-sleigh-float {
+  animation: sleighFloat 4.6s ease-in-out infinite;
+}
+
+.animate-reindeer-prance {
+  animation: reindeerPrance 2.6s ease-in-out infinite;
+}
+
+.animate-reindeer-prance-alt {
+  animation: reindeerPranceAlt 2.9s ease-in-out infinite;
+}
+
+.animate-tree-twinkle {
+  animation: xmasTreeTwinkle 3.4s ease-in-out infinite;
+}
+
+.animate-magic-orbit {
+  animation: magicOrbOrbit 32s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sleigh-float,
+  .animate-reindeer-prance,
+  .animate-reindeer-prance-alt,
+  .animate-tree-twinkle,
+  .animate-magic-orbit {
+    animation: none !important;
+  }
+}

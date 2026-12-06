@@ -19,6 +19,20 @@ function mapModelFromDB(m) {
   };
 }
 
+export const DEFAULT_CHRISTMAS_CATEGORIES = [
+  { id: 'xmas-sofas', name: 'دانیشتن و قەنەفە', icon: 'Sofa', color: '#dc2626', sourceCategoryId: 'cat-1789155949761' },
+  { id: 'xmas-corners', name: 'کۆڕنەر', icon: 'Maximize2', color: '#ea580c', sourceCategoryId: 'cat-1789142347391' },
+  { id: 'xmas-bedrooms', name: 'ژووری نووستن', icon: 'Bed', color: '#e11d48', sourceCategoryId: 'cat-1792925556263' },
+  { id: 'xmas-accessories', name: 'سێپایە و ئێکسسوارات', icon: 'Coffee', color: '#059669', sourceCategoryId: 'cat-sehpa' },
+  { id: 'xmas-dining', name: 'نانخواردن', icon: 'Utensils', color: '#d97706', sourceCategoryId: 'cat-dining-room' },
+  { id: 'xmas-tv', name: 'فاترین و تیڤی', icon: 'Tv', color: '#0284c7', sourceCategoryId: 'cat-tv-vitrine' },
+];
+
+export const DEFAULT_CHRISTMAS_CONFIG = {
+  categories: DEFAULT_CHRISTMAS_CATEGORIES,
+  modelMap: {},
+};
+
 // Helper to map DB row to frontend Settings object
 function mapSettingsFromDB(s) {
   if (!s) return null;
@@ -64,7 +78,17 @@ function mapSettingsFromDB(s) {
     customItemTypeColors: customItemTypeColors,
     categoryColors: (extra.categoryColors && typeof extra.categoryColors === 'object') ? extra.categoryColors : {},
     currency: extra.currency || 'USD',
-    logoSubtitle: extra.logoSubtitle !== undefined ? extra.logoSubtitle : 'SULAIMANIYAH'
+    logoSubtitle: extra.logoSubtitle !== undefined ? extra.logoSubtitle : 'SULAIMANIYAH',
+    christmasConfig: (extra.christmasConfig && typeof extra.christmasConfig === 'object')
+      ? {
+          categories: Array.isArray(extra.christmasConfig.categories) && extra.christmasConfig.categories.length > 0
+            ? extra.christmasConfig.categories
+            : DEFAULT_CHRISTMAS_CATEGORIES,
+          modelMap: (extra.christmasConfig.modelMap && typeof extra.christmasConfig.modelMap === 'object')
+            ? extra.christmasConfig.modelMap
+            : {},
+        }
+      : DEFAULT_CHRISTMAS_CONFIG
   };
 }
 
@@ -626,19 +650,41 @@ export const catalogService = {
     const categoryColors = (settingsData.categoryColors && typeof settingsData.categoryColors === 'object')
       ? settingsData.categoryColors
       : {};
-    const currency = settingsData.currency || 'USD';
-    const logoSubtitle = settingsData.logoSubtitle !== undefined ? settingsData.logoSubtitle : 'SULAIMANIYAH';
-    const extraCfg = { stage1Time, zoomMotionTime, stage3Time, zoomScaleRatio, customItemTypes, customItemTypeColors, categoryColors, currency, logoSubtitle };
-    
+    let existingExtra = {};
     let rawLogo = (settingsData.logoUrl || '').split('#cfg=')[0];
-    if (!rawLogo && isSupabaseConfigured && supabase) {
+    if (isSupabaseConfigured && supabase) {
       try {
         const { data: existingSettings } = await supabase.from('settings').select('logo_url').eq('id', 'global_settings').maybeSingle();
         if (existingSettings?.logo_url) {
-          rawLogo = existingSettings.logo_url.split('#cfg=')[0];
+          if (!rawLogo) {
+            rawLogo = existingSettings.logo_url.split('#cfg=')[0];
+          }
+          if (existingSettings.logo_url.includes('#cfg=')) {
+            existingExtra = JSON.parse(decodeURIComponent(existingSettings.logo_url.split('#cfg=')[1])) || {};
+          }
         }
       } catch (e) {}
     }
+
+    const currency = settingsData.currency || existingExtra.currency || 'USD';
+    const logoSubtitle = settingsData.logoSubtitle !== undefined ? settingsData.logoSubtitle : (existingExtra.logoSubtitle || 'SULAIMANIYAH');
+    const christmasConfig = (settingsData.christmasConfig && typeof settingsData.christmasConfig === 'object')
+      ? settingsData.christmasConfig
+      : (existingExtra.christmasConfig || DEFAULT_CHRISTMAS_CONFIG);
+
+    const extraCfg = {
+      stage1Time,
+      zoomMotionTime,
+      stage3Time,
+      zoomScaleRatio,
+      customItemTypes,
+      customItemTypeColors,
+      categoryColors,
+      currency,
+      logoSubtitle,
+      christmasConfig,
+    };
+
     const encodedLogo = rawLogo 
       ? `${rawLogo}#cfg=${encodeURIComponent(JSON.stringify(extraCfg))}` 
       : `#cfg=${encodeURIComponent(JSON.stringify(extraCfg))}`;

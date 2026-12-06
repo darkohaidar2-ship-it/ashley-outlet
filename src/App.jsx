@@ -4,9 +4,10 @@ import FilterBar from './components/FilterBar';
 import ProductCard from './components/ProductCard';
 import Footer from './components/Footer';
 import RadialCategoryWheel from './components/RadialCategoryWheel';
+import ChristmasHeroWheel from './components/ChristmasHeroWheel';
 import { translations } from './locales';
-import { PackageOpen, ChevronDown } from 'lucide-react';
-import { catalogService } from './services/catalogService';
+import { PackageOpen, ChevronDown, Sparkles } from 'lucide-react';
+import { catalogService, DEFAULT_CHRISTMAS_CATEGORIES } from './services/catalogService';
 
 const ProductModal = lazy(() => import('./components/ProductModal'));
 const SlideshowView = lazy(() => import('./components/SlideshowView'));
@@ -19,6 +20,7 @@ const InstallModal = lazy(() => import('./components/InstallModal'));
 const PriceMatcherModal = lazy(() => import('./components/PriceMatcherModal'));
 const ChristmasStudioModal = lazy(() => import('./components/ChristmasStudioModal'));
 const ChristmasSnowfall = lazy(() => import('./components/ChristmasSnowfall'));
+const ChristmasCuratorModal = lazy(() => import('./components/ChristmasCuratorModal'));
 
 const PAGE_SIZE = 24;
 
@@ -148,10 +150,22 @@ export default function App() {
 
   const [isPriceMatcherOpen, setIsPriceMatcherOpen] = useState(false);
   const [studioModal, setStudioModal] = useState({ isOpen: false, model: null });
+  const [isCuratorOpen, setIsCuratorOpen] = useState(false);
+  const pendingCuratorAfterLoginRef = useRef(false);
+  const userPickedCampaignRef = useRef(false);
 
   const handleOpenStudio = useCallback((model = null) => {
     setStudioModal({ isOpen: true, model: model && model.id ? model : null });
   }, []);
+
+  const handleOpenCurator = useCallback(() => {
+    if (!isAdmin) {
+      pendingCuratorAfterLoginRef.current = true;
+      setAdminModal({ isOpen: true, type: 'login', editingModel: null });
+      return;
+    }
+    setIsCuratorOpen(true);
+  }, [isAdmin]);
 
   // Apply price updates from PriceMatcherModal at App level
   const handleApplyMatchedPricesFromApp = async (updatedList) => {
@@ -484,6 +498,79 @@ export default function App() {
     };
   }, [fetchData]);
 
+  // Campaign Counts & Christmas Curation Config
+  const christmasConfig = useMemo(() => {
+    const raw = data.settings?.christmasConfig;
+    return {
+      categories:
+        Array.isArray(raw?.categories) && raw.categories.length > 0
+          ? raw.categories
+          : DEFAULT_CHRISTMAS_CATEGORIES,
+      modelMap: raw?.modelMap && typeof raw.modelMap === 'object' ? raw.modelMap : {},
+    };
+  }, [data.settings?.christmasConfig]);
+
+  const christmasCategories = christmasConfig.categories;
+  const christmasModelMap = christmasConfig.modelMap;
+
+  const inferXmasCategoryId = useCallback(
+    (model) => {
+      const explicit = christmasModelMap[model.id];
+      if (explicit && christmasCategories.some((c) => c.id === explicit)) return explicit;
+      const bySource = christmasCategories.find(
+        (c) => c.sourceCategoryId && c.sourceCategoryId === model.categoryId
+      );
+      return bySource ? bySource.id : christmasCategories[0]?.id || 'xmas-sofas';
+    },
+    [christmasModelMap, christmasCategories]
+  );
+
+  const isModelInChristmas = useCallback(
+    (model) => {
+      if (!model) return false;
+      if (christmasModelMap[model.id]) return true;
+      const st = (model.itemType || model.sku || '').toLowerCase();
+      return st.includes('کریسمس') || st.includes('christmas');
+    },
+    [christmasModelMap]
+  );
+
+  const { christmasCount, christmasModelsCountMap } = useMemo(() => {
+    const map = {};
+    let total = 0;
+    (data.models || []).forEach((m) => {
+      if (isModelInChristmas(m)) {
+        total += 1;
+        const cId = inferXmasCategoryId(m);
+        map[cId] = (map[cId] || 0) + 1;
+      }
+    });
+    return { christmasCount: total, christmasModelsCountMap: map };
+  }, [data.models, isModelInChristmas, inferXmasCategoryId]);
+
+  const handleSelectCampaign = useCallback((nextCampaign) => {
+    userPickedCampaignRef.current = true;
+    setCampaign(nextCampaign);
+    if (nextCampaign === 'black_friday' || nextCampaign === 'christmas') {
+      setSelectedStatus('all');
+    }
+    if (nextCampaign === 'christmas') {
+      setSelectedCategory((prev) => (prev && prev.startsWith('xmas-') ? prev : 'all'));
+    } else {
+      setSelectedCategory((prev) => (prev && prev.startsWith('xmas-') ? 'all' : prev));
+    }
+  }, []);
+
+  // Automatically showcase curated Christmas campaign when items exist & no URL param overrides it
+  useEffect(() => {
+    if (typeof window === 'undefined' || userPickedCampaignRef.current) return;
+    const urlCampaign = new URLSearchParams(window.location.search).get('campaign');
+    if (urlCampaign) return;
+    if (christmasCount > 0 && campaign !== 'christmas') {
+      setCampaign('christmas');
+    }
+  }, [christmasCount]);
+
   // Campaign Counts
   const bfCount = useMemo(() => {
     return (data.models || []).filter(m => {
@@ -512,18 +599,24 @@ export default function App() {
   // Filter & Sort Models for Grid View
   const filteredModels = useMemo(() => {
     const list = (data.models || []).filter((model) => {
-      // 0. Campaign Filter (بلاک فرایدەی vs ئاوتلێت vs هەمووی)
+      // 0. Campaign Filter (کریسمس vs بلاک فرایدەی vs ئاوتلێت vs هەمووی)
       const isBFItem = (model.itemType || model.sku || '').toLowerCase().includes('بلاک فرایدەی') || 
                        (model.itemType || model.sku || '').toLowerCase().includes('black friday');
-      if (campaign === 'black_friday') {
+      if (campaign === 'christmas') {
+        if (!isModelInChristmas(model)) return false;
+      } else if (campaign === 'black_friday') {
         if (!isBFItem) return false;
       } else if (campaign === 'outlet') {
         if (isBFItem) return false;
       }
 
       // 1. Category Filter
-      if (selectedCategory !== 'all' && model.categoryId !== selectedCategory) {
-        return false;
+      if (selectedCategory !== 'all') {
+        if (campaign === 'christmas') {
+          if (inferXmasCategoryId(model) !== selectedCategory) return false;
+        } else if (model.categoryId !== selectedCategory) {
+          return false;
+        }
       }
 
       // 2. Collection Filter
@@ -531,8 +624,8 @@ export default function App() {
         return false;
       }
 
-      // 3. Status Filter (دۆخی کاڵا: ستۆک، ئاوتلێت، یەدەگ...) - ONLY for Outlet / All, never for Black Friday
-      if (campaign !== 'black_friday' && selectedStatus !== 'all') {
+      // 3. Status Filter (دۆخی کاڵا: ستۆک، ئاوتلێت، یەدەگ...) - ONLY for Outlet / All
+      if (campaign !== 'black_friday' && campaign !== 'christmas' && selectedStatus !== 'all') {
         const itemType = model.itemType || (model.sku && model.sku !== model.name ? model.sku : '');
         if (itemType !== selectedStatus) {
           return false;
@@ -580,7 +673,7 @@ export default function App() {
       // Default: 'name-asc' (A to Z)
       return (a.name || '').localeCompare(b.name || '', undefined, { numeric: true, sensitivity: 'base' });
     });
-  }, [data.models, selectedCategory, selectedCollection, selectedStatus, deferredSearchQuery, sortBy, campaign]);
+  }, [data.models, selectedCategory, selectedCollection, selectedStatus, deferredSearchQuery, sortBy, campaign, isModelInChristmas, inferXmasCategoryId]);
 
   // Reset pagination slice when active filters/search/sort change
   useEffect(() => {
@@ -672,6 +765,10 @@ export default function App() {
   const handleLogin = (password) => {
     if (password === 'ashley123ewq') {
       setIsAdmin(true);
+      if (pendingCuratorAfterLoginRef.current) {
+        pendingCuratorAfterLoginRef.current = false;
+        setTimeout(() => setIsCuratorOpen(true), 80);
+      }
       return true;
     }
     return false;
@@ -759,6 +856,42 @@ export default function App() {
     await handleSaveSettings({ logoUrl });
   };
 
+  // Save curated Christmas models & categories
+  const handleSaveChristmasConfig = async (nextConfig) => {
+    lastLocalMutationRef.current = Date.now();
+    const updatedSettings = { ...(data.settings || {}), christmasConfig: nextConfig };
+    setData((prev) => {
+      const updated = { ...prev, settings: updatedSettings };
+      catalogService.updateSnapshotCache(updated);
+      return updated;
+    });
+    await catalogService.saveSettings(updatedSettings);
+    const selectedCount = Object.keys(nextConfig?.modelMap || {}).length;
+    if (selectedCount > 0) {
+      userPickedCampaignRef.current = true;
+      setCampaign('christmas');
+      setSelectedCategory('all');
+    }
+    await fetchData();
+  };
+
+  const handleToggleChristmasModel = useCallback(
+    async (model) => {
+      if (!isAdmin || !model?.id) return;
+      const nextMap = { ...christmasModelMap };
+      if (nextMap[model.id]) {
+        delete nextMap[model.id];
+      } else {
+        nextMap[model.id] = inferXmasCategoryId(model);
+      }
+      await handleSaveChristmasConfig({
+        categories: christmasCategories,
+        modelMap: nextMap,
+      });
+    },
+    [isAdmin, christmasModelMap, christmasCategories, inferXmasCategoryId]
+  );
+
   // ---------------------------------------------------------------
   // LAYOUT: storefront (viewer) vs full-screen admin shell.
   // Only presentation lives here - every prop / handler below is the same one the old layout used.
@@ -777,9 +910,10 @@ export default function App() {
     searchQuery,
     setSearchQuery,
     campaign,
-    setCampaign,
+    setCampaign: handleSelectCampaign,
     bfCount,
     outletCount,
+    christmasCount,
     openLoginModal: () => setAdminModal({ isOpen: true, type: 'login', editingModel: null }),
     openNewModelModal: () => setAdminModal({ isOpen: true, type: 'model', editingModel: null }),
     openNewCategoryModal: () => setAdminModal({ isOpen: true, type: 'category', editingModel: null }),
@@ -789,6 +923,7 @@ export default function App() {
     openPriceMatcherModal: () => setIsPriceMatcherOpen(true),
     openInstallModal: () => setIsInstallModalOpen(true),
     openStudioModal: () => handleOpenStudio(null),
+    openCuratorModal: handleOpenCurator,
     seasonalTheme,
     setSeasonalTheme,
     onBatchPrint: handleBatchPrint,
@@ -820,9 +955,12 @@ export default function App() {
       searchQuery={searchQuery}
       setSearchQuery={setSearchQuery}
       campaign={campaign}
-      setCampaign={setCampaign}
+      setCampaign={handleSelectCampaign}
       bfCount={bfCount}
       outletCount={outletCount}
+      christmasCount={christmasCount}
+      christmasCategories={christmasCategories}
+      onOpenCurator={handleOpenCurator}
       embedded={useAdminShell}
     />
   );
@@ -835,12 +973,33 @@ export default function App() {
       campaign === 'black_friday' ? 'bg-[#121217] border-orange-500/20 text-white' : 'bg-white border-slate-200'
     }`}>
       <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 ${
-        campaign === 'black_friday' ? 'bg-orange-500/10 text-orange-400' : 'bg-blue-50 text-blue-600'
+        campaign === 'black_friday'
+          ? 'bg-orange-500/10 text-orange-400'
+          : campaign === 'christmas'
+            ? 'bg-rose-50 text-rose-700'
+            : 'bg-blue-50 text-blue-600'
       }`}>
-        <PackageOpen className="w-8 h-8" />
+        {campaign === 'christmas' ? <Sparkles className="w-8 h-8" /> : <PackageOpen className="w-8 h-8" />}
       </div>
-      <h4 className="font-bold text-lg">{t.noResultsFound}</h4>
-      <p className="text-xs text-slate-400 mt-1">تکایە گەڕانەکەت بگۆڕە یان فلتەرەکان لابدە</p>
+      <h4 className="font-bold text-lg">
+        {campaign === 'christmas' && christmasCount === 0
+          ? 'هێشتا مۆدێل بۆ کەمپەینی کریسمس دیاری نەکراوە'
+          : t.noResultsFound}
+      </h4>
+      <p className="text-xs text-slate-400 mt-1">
+        {campaign === 'christmas' && christmasCount === 0
+          ? 'مۆدێل و کەتەگۆرییە تایبەتەکانت بۆ کریسمس هەڵبژێرە یان لە ئاوتلێت و بلاک فرایدەی خوارەوە بگەڕێ'
+          : 'تکایە گەڕانەکەت بگۆڕە یان فلتەرەکان لابدە'}
+      </p>
+      {campaign === 'christmas' && (
+        <button
+          type="button"
+          onClick={handleOpenCurator}
+          className="mt-4 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-[#7a0e19] to-amber-600 text-white text-xs font-bold shadow-md hover:brightness-110 transition-all cursor-pointer"
+        >
+          🎄 دیاریکردنی مۆدێل و کەتەگۆرییەکانی کریسمس
+        </button>
+      )}
     </div>
   ) : (
     <>
@@ -863,9 +1022,11 @@ export default function App() {
               isAdmin={isAdmin}
               statusColors={statusColors}
               isBlackFriday={isBFModel}
+              isChristmasModel={isModelInChristmas(model)}
               seasonalTheme={seasonalTheme}
               onOpenDetails={handleOpenDetails}
               onOpenStudio={handleOpenStudio}
+              onToggleChristmas={handleToggleChristmasModel}
               onPrintSingle={handlePrintSingle}
               onEdit={handleEditModel}
               onDelete={handleDeleteModel}
@@ -907,6 +1068,32 @@ export default function App() {
         </div>
       )}
     </>
+  );
+
+  const dualWheelsSection = (
+    <div className="w-full relative z-10 mt-10">
+      <RadialCategoryWheel
+        categories={activeCategories}
+        models={data.models || []}
+        selectedCategory={selectedCategory}
+        onSelectCategory={(catId) => {
+          setSelectedCategory(catId);
+          setSelectedCollection('all');
+        }}
+        campaign={campaign}
+        setCampaign={handleSelectCampaign}
+        logoUrl={data.settings?.logoUrl || ''}
+        totalCount={data.models?.length || 0}
+        bfCount={bfCount}
+        outletCount={outletCount}
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        lang={lang}
+        seasonalTheme={seasonalTheme}
+        setSeasonalTheme={setSeasonalTheme}
+        onOpenStudio={() => handleOpenStudio(null)}
+      />
+    </div>
   );
 
   let pageContent;
@@ -957,41 +1144,45 @@ export default function App() {
       </Suspense>
     );
   } else if (isAdmin) {
-    /* ADMIN CATALOG: overview + filters + cards with edit controls (inside the admin shell) */
+    /* ADMIN CATALOG: overview + filters + cards with edit controls + bottom dual wheels */
     pageContent = (
-      <div className="px-4 sm:px-6 pb-8 space-y-4">
-        <div id="catalog-content-anchor" className="scroll-mt-6">
-          {activeTab === 'stats' ? (
-            <Suspense fallback={<CatalogSkeletonGrid />}>
-              <AdminDashboard
-                lang={lang}
-                t={t}
-                models={data.models || []}
-                categories={data.categories || []}
-                collections={data.collections || []}
-                customStatuses={customStatuses}
-                statusColors={statusColors}
-              />
-            </Suspense>
-          ) : (
-            <div id="catalog-content-anchor" className="scroll-mt-6">
+      <div className="flex flex-col">
+        <div className="px-4 sm:px-6 pb-8 space-y-4">
+          <div id="catalog-content-anchor" className="scroll-mt-6">
+            {activeTab === 'stats' ? (
+              <Suspense fallback={<CatalogSkeletonGrid />}>
+                <AdminDashboard
+                  lang={lang}
+                  t={t}
+                  models={data.models || []}
+                  categories={data.categories || []}
+                  collections={data.collections || []}
+                  customStatuses={customStatuses}
+                  statusColors={statusColors}
+                />
+              </Suspense>
+            ) : (
               <div>
-                <h2 className="text-[18px] font-black text-slate-900 flex items-center gap-2.5">
-                  <span>{lang === 'ar' ? 'الكتالوج' : lang === 'en' ? 'Catalog' : 'کاتەلۆگ'}</span>
-                  <span className="text-[12px] font-extrabold font-mono bg-white text-slate-600 rounded-full px-2.5 py-0.5 border border-slate-200">
-                    {filteredModels.length}
-                  </span>
-                </h2>
-                {filterBar}
+                <div>
+                  <h2 className="text-[18px] font-black text-slate-900 flex items-center gap-2.5">
+                    <span>{lang === 'ar' ? 'الكتالوج' : lang === 'en' ? 'Catalog' : 'کاتەلۆگ'}</span>
+                    <span className="text-[12px] font-extrabold font-mono bg-white text-slate-600 rounded-full px-2.5 py-0.5 border border-slate-200">
+                      {filteredModels.length}
+                    </span>
+                  </h2>
+                  {filterBar}
+                </div>
+                {productGrid}
               </div>
-              {productGrid}
-            </div>
-          )}
+            )}
+          </div>
         </div>
+        {dualWheelsSection}
+        <Footer t={t} lang={lang} />
       </div>
     );
   } else {
-    /* STOREFRONT (salesperson browsing) */
+    /* STOREFRONT (salesperson browsing): Curated Models -> Outlet & BF Dual Wheels -> Footer Details */
     pageContent = (
       <>
         <div id="catalog-content-anchor" className="scroll-mt-6">
@@ -1018,6 +1209,7 @@ export default function App() {
             </>
           )}
         </div>
+        {dualWheelsSection}
         <Footer t={t} lang={lang} />
       </>
     );
@@ -1044,42 +1236,36 @@ export default function App() {
       {/* SCREEN INTERFACE: Hidden entirely on @media print */}
       <div id="screen-root" className="flex-1 flex flex-col no-print">
         
-        {/* 1. TOP OF THE ENTIRE PAGE: RADIAL CATEGORY WHEEL DASHBOARD */}
+        {/* 1. VERY TOP OF THE ENTIRE PAGE: ANIMATED CHRISTMAS HERO WHEEL (SLEIGH + REINDEER + GIANT BLURRED TREE) */}
         {viewMode !== 'slideshow' && (
           <div className="w-full relative z-20">
-            <RadialCategoryWheel
-              categories={activeCategories}
-              models={data.models || []}
+            <ChristmasHeroWheel
+              christmasCategories={christmasCategories}
+              christmasModelsCountMap={christmasModelsCountMap}
+              totalChristmasModels={christmasCount}
               selectedCategory={selectedCategory}
-              onSelectCategory={(catId) => {
+              campaign={campaign}
+              onSelectChristmasCategory={(catId) => {
+                userPickedCampaignRef.current = true;
+                setCampaign('christmas');
                 setSelectedCategory(catId);
                 setSelectedCollection('all');
+                setSelectedStatus('all');
+                setActiveTab('categories');
               }}
-              campaign={campaign}
-              setCampaign={(c) => {
-                setCampaign(c);
-                if (c === 'black_friday') setSelectedStatus('all');
-              }}
-              logoUrl={data.settings?.logoUrl || ''}
-              totalCount={data.models?.length || 0}
-              bfCount={bfCount}
-              outletCount={outletCount}
-              activeTab={activeTab}
-              setActiveTab={setActiveTab}
-              lang={lang}
+              onOpenCurator={handleOpenCurator}
+              onOpenStudio={() => handleOpenStudio(null)}
               seasonalTheme={seasonalTheme}
               setSeasonalTheme={setSeasonalTheme}
-              onOpenStudio={() => handleOpenStudio(null)}
+              logoUrl={data.settings?.logoUrl || ''}
             />
 
             {/* Subtle Divider Line (هێڵی خەیاڵی جیاکەرەوە) */}
-            <div className="w-full relative h-[1px] bg-gradient-to-r from-transparent via-slate-700/60 to-transparent">
-              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-orange-500/25 to-transparent blur-xs" />
-            </div>
+            <div className="w-full relative h-[1px] bg-gradient-to-r from-transparent via-amber-400/40 to-transparent" />
           </div>
         )}
 
-        {/* 2. BELOW THE WHEEL: Admin Shell OR Top Navigation Bar + Content */}
+        {/* 2. BELOW CHRISTMAS WHEEL: Admin Shell OR Top Navigation Bar + Selected Models + Bottom Dual Wheels + Footer */}
         {useAdminShell ? (
           <Suspense fallback={<CatalogSkeletonGrid />}>
             <AdminShell {...navProps}>{pageContent}</AdminShell>
@@ -1186,6 +1372,20 @@ export default function App() {
               lang={lang}
               seasonalTheme={seasonalTheme}
               setSeasonalTheme={setSeasonalTheme}
+            />
+          </Suspense>
+        )}
+
+        {isCuratorOpen && (
+          <Suspense fallback={null}>
+            <ChristmasCuratorModal
+              isOpen={isCuratorOpen}
+              onClose={() => setIsCuratorOpen(false)}
+              models={data.models || []}
+              storeCategories={data.categories || []}
+              christmasConfig={christmasConfig}
+              onSaveChristmasConfig={handleSaveChristmasConfig}
+              lang={lang}
             />
           </Suspense>
         )}

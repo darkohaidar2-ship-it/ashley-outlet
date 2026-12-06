@@ -34,6 +34,7 @@ export default function Navbar({
   setCampaign,
   bfCount = 0,
   outletCount = 0,
+  christmasCount = 0,
   openLoginModal, 
   openNewModelModal,
   openNewCategoryModal,
@@ -43,6 +44,7 @@ export default function Navbar({
   openPriceMatcherModal,
   openInstallModal,
   openStudioModal,
+  openCuratorModal,
   seasonalTheme = 'classic',
   setSeasonalTheme,
   onBatchPrint,
@@ -93,8 +95,26 @@ export default function Navbar({
             </div>
           </div>
 
-          {/* Section / Campaign Switcher (هەمووی / ئاوتلێت / بلاک فرایدەی) */}
+          {/* Section / Campaign Switcher (کریسمس / هەمووی / ئاوتلێت / بلاک فرایدەی) */}
           <div className="flex items-center p-0.5 bg-slate-100 rounded-xl border border-slate-200/80 shadow-2xs shrink-0">
+            <button
+              type="button"
+              onClick={() => setCampaign && setCampaign('christmas')}
+              className={`px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                campaign === 'christmas'
+                  ? 'bg-gradient-to-r from-[#7a0e19] to-rose-700 text-amber-200 shadow-sm font-black'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+              title="بەشی کریسمس"
+            >
+              <span>🎄 کریسمس</span>
+              <span className={`text-[10px] px-1.5 py-0.1 rounded-full font-bold ${
+                campaign === 'christmas' ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-600'
+              }`}>
+                {christmasCount || 0}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={() => setCampaign && setCampaign('all')}
@@ -240,6 +260,16 @@ export default function Navbar({
             {/* Admin Action Buttons (When Logged In) */}
             {isAdmin && (
               <div className="flex items-center space-x-1 rtl:space-x-reverse">
+                {openCuratorModal && (
+                  <button
+                    type="button"
+                    onClick={openCuratorModal}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-amber-950 bg-amber-300 hover:bg-amber-400 rounded-xl shadow-2xs transition-all cursor-pointer"
+                    title="دیاریکردنی مۆدێل و کەتەگۆری کریسمس"
+                  >
+                    <span>🎄 مۆدێلەکانی کریسمس</span>
+                  </button>
+                )}
                 <button
                   onClick={openNewModelModal}
                   className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-2xs transition-all"

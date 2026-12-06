@@ -9,7 +9,7 @@ import {
   BarChart3, 
   Flame, 
   Crown,
-  ChevronDown,
+  ChevronUp,
   Sparkles
 } from 'lucide-react';
 import { getOptimizedImageUrl } from '../utils/imageUrl';
@@ -506,7 +506,7 @@ export default function RadialCategoryWheel({
   const isFrost = seasonalTheme === 'christmas_frost';
 
   return (
-    <section className={`no-print w-full min-h-[94vh] lg:min-h-screen py-4 sm:py-6 px-2 sm:px-4 lg:px-8 relative flex flex-col justify-between overflow-hidden text-white select-none transition-colors duration-500 ${
+    <section className={`no-print w-full min-h-[82vh] lg:min-h-[88vh] py-6 sm:py-8 px-2 sm:px-4 lg:px-8 relative flex flex-col justify-between overflow-hidden text-white select-none transition-colors duration-500 ${
       isVelvet
         ? 'bg-gradient-to-b from-[#660b14] via-[#45060c] to-[#1e0205]'
         : isFrost
@@ -556,43 +556,12 @@ export default function RadialCategoryWheel({
         }`} />
       </div>
 
-      {/* Top Interactive Seasonal Theme & Poster Studio Bar (All 3 Ideas Testable Instantly) */}
-      {(setSeasonalTheme || onOpenStudio) && (
-        <div className="relative z-20 w-full flex items-center justify-center gap-2 flex-wrap mb-2">
-          {setSeasonalTheme && (
-            <div className="flex items-center p-1 rounded-full bg-black/35 backdrop-blur-md border border-white/15 text-[11px]">
-              {[
-                { id: 'classic', label: 'ستاندارد' },
-                { id: 'christmas_velvet', label: '🎄 کریسمس مەخمەڵی' },
-                { id: 'christmas_frost', label: '❄️ بەفراوی شین' },
-              ].map((th) => (
-                <button
-                  key={th.id}
-                  type="button"
-                  onClick={() => setSeasonalTheme(th.id)}
-                  className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
-                    seasonalTheme === th.id
-                      ? 'bg-amber-400 text-slate-950 font-black shadow-sm'
-                      : 'text-white/80 hover:text-white'
-                  }`}
-                >
-                  {th.label}
-                </button>
-              ))}
-            </div>
-          )}
-          {onOpenStudio && (
-            <button
-              type="button"
-              onClick={onOpenStudio}
-              className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#7a0e19] to-amber-600 hover:brightness-110 text-white border border-amber-300/40 text-[11px] font-bold flex items-center gap-1.5 shadow-md cursor-pointer transition-all"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>ستۆدیۆی پۆستەری سەری ساڵ & AI</span>
-            </button>
-          )}
+        {/* Section Label Above Lower Dual Wheels */}
+        <div className="relative z-20 w-full flex items-center justify-center mb-3">
+          <div className="px-4 py-1.5 rounded-full bg-black/30 backdrop-blur-md border border-white/15 text-[11px] sm:text-xs font-normal text-white/85 flex items-center gap-2">
+            <span>بەش و ئایتمەکانی ئاوتلێت و سێتەکانی بلاک فرایدەی</span>
+          </div>
         </div>
-      )}
 
       {/* 3. Expansive Full-Size Dual Wheels (سرێچ بۆ فوول سایز بە هەموو قیاسێک) */}
       <div className="relative z-10 w-full mx-auto flex-1 flex flex-col justify-between">
@@ -642,26 +611,25 @@ export default function RadialCategoryWheel({
 
         </div>
 
-        {/* 4. Bottom Animated Indicator (ئاماژەی جوڵاو بۆ کردنەوەی کاڵاکان لە خوارەوە) */}
+        {/* 4. Scroll Back Up Indicator to Filtered Models Above */}
         <div className="mt-3 flex flex-col items-center justify-center">
           <button
             onClick={scrollToCatalog}
             className="group flex flex-col items-center gap-1.5 cursor-pointer text-white/80 hover:text-white transition-all transform hover:scale-105 active:scale-95"
           >
             <div className={`flex items-center gap-2.5 px-6 py-2 rounded-full backdrop-blur-xl border text-xs font-normal shadow-xl transition-all ${
-              selectedCategory && selectedCategory !== 'all'
+              selectedCategory && selectedCategory !== 'all' && campaign !== 'christmas'
                 ? (campaign === 'black_friday' ? 'bg-amber-500/25 border-amber-400/50 text-amber-200' : 'bg-red-500/25 border-red-400/50 text-red-200')
                 : 'bg-white/15 hover:bg-white/25 border-white/25 text-white'
             }`}>
               <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
               <span>
-                {selectedCategory && selectedCategory !== 'all'
-                  ? `بەشی ${(campaign === 'black_friday' ? bfModules : outletModules).find(m => m.id === selectedCategory)?.name || ''} لە خوارەوە کرایەوە`
-                  : 'بینینی مۆدێلەکان لە خوارەوە'}
+                {selectedCategory && selectedCategory !== 'all' && campaign !== 'christmas'
+                  ? `بەشی ${(campaign === 'black_friday' ? bfModules : outletModules).find(m => m.id === selectedCategory)?.name || ''} لە سەرەوە کرایەوە`
+                  : 'سەرکەوتن بۆ بینینی مۆدێلەکانی سەرەوە'}
               </span>
-              <ChevronDown className="w-4 h-4 text-white group-hover:translate-y-1 transition-transform animate-bounce" />
+              <ChevronUp className="w-4 h-4 text-white group-hover:-translate-y-1 transition-transform animate-bounce" />
             </div>
-            <div className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping mt-0.5" />
           </button>
         </div>
 
