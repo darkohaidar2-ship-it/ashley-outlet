@@ -175,11 +175,11 @@ function ProductCard({
           )}
         </div>
 
-        {/* Price & actions */}
-        <div className={`mt-3 pt-2.5 border-t flex items-end justify-between gap-2 ${
+        {/* Price & actions (wraps cleanly when 5 admin buttons are present so price never overlaps) */}
+        <div className={`mt-3 pt-2.5 border-t flex flex-wrap items-end justify-between gap-2 ${
           isBF ? 'border-neutral-800' : 'border-slate-100'
         }`}>
-          <div className="min-w-0">
+          <div className="shrink-0">
             {hasDiscount ? (
               <>
                 <div className="flex items-center gap-1.5 mb-0.5">
@@ -221,12 +221,12 @@ function ProductCard({
             )}
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-1 shrink-0 ms-auto">
             {isAdmin && onToggleChristmas && (
               <button
                 type="button"
                 onClick={() => onToggleChristmas(model)}
-                className={`p-2 active:scale-95 rounded-xl transition-colors cursor-pointer border ${
+                className={`p-1.5 active:scale-95 rounded-xl transition-colors cursor-pointer border ${
                   isChristmasModel
                     ? 'bg-emerald-600 text-white border-emerald-500 shadow-xs'
                     : isBF
@@ -235,54 +235,54 @@ function ProductCard({
                 }`}
                 title={isChristmasModel ? 'لابردن لە کریسمس' : 'زیادکردن بۆ کریسمس 🎄'}
               >
-                <Gift className="w-4 h-4" />
+                <Gift className="w-3.5 h-3.5" />
               </button>
             )}
             {isAdmin && onOpenStudio && (
               <button
                 type="button"
                 onClick={() => onOpenStudio(model)}
-                className={`p-2 active:scale-95 rounded-xl transition-colors cursor-pointer ${
+                className={`p-1.5 active:scale-95 rounded-xl transition-colors cursor-pointer ${
                   isBF
                     ? 'text-amber-300 hover:text-amber-200 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800'
                     : 'text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200/60'
                 }`}
                 title="ستۆدیۆی پۆستەری کریسمس و AI"
               >
-                <Sparkles className="w-4 h-4" />
+                <Sparkles className="w-3.5 h-3.5" />
               </button>
             )}
             <button
               onClick={() => onPrintSingle(model)}
-              className={`p-2 active:scale-95 rounded-xl transition-colors cursor-pointer ${
+              className={`p-1.5 active:scale-95 rounded-xl transition-colors cursor-pointer ${
                 isBF 
                   ? 'text-neutral-300 hover:text-orange-400 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800' 
                   : 'text-slate-500 hover:text-blue-600 bg-slate-100 hover:bg-blue-50'
               }`}
               title={t.print}
             >
-              <Printer className="w-4 h-4" />
+              <Printer className="w-3.5 h-3.5" />
             </button>
 
             {isAdmin && (
               <>
                 <button
                   onClick={() => onEdit(model)}
-                  className={`p-2 rounded-xl transition-colors ${
+                  className={`p-1.5 rounded-xl transition-colors ${
                     isBF 
                       ? 'text-amber-400 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800' 
                       : 'text-blue-600 bg-blue-50 hover:bg-blue-100'
                   }`}
                   title={t.edit}
                 >
-                  <Edit3 className="w-4 h-4" />
+                  <Edit3 className="w-3.5 h-3.5" />
                 </button>
                 <button
                   onClick={() => onDelete(model)}
-                  className="p-2 text-rose-500 bg-rose-500/10 hover:bg-rose-500/20 rounded-xl transition-colors"
+                  className="p-1.5 text-rose-500 bg-rose-500/10 hover:bg-rose-500/20 rounded-xl transition-colors"
                   title={t.delete}
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </>
             )}
