@@ -271,7 +271,7 @@ function ProductCard({
                 <span className={isBF ? 'text-amber-400' : 'text-blue-600'}>{collectionName}</span>
               </>
             )}
-            {model.itemType && !isBF && (
+            {model.itemType && !isBF && !(model.itemType || '').toLowerCase().includes('بلاک فرایدەی') && !(model.itemType || '').toLowerCase().includes('black friday') && (
               <span
                 className="px-2 py-0.5 rounded-full font-bold text-[10px]"
                 style={getStatusBadgeStyle(model.itemType, statusColors)}

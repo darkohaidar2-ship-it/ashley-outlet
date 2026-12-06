@@ -276,7 +276,7 @@ export default function ProductModal({
                   <span className={isBF ? 'text-amber-400 font-bold' : 'text-red-600 font-bold'}>{collectionName}</span>
                 </>
               )}
-              {model.itemType && !isBF && (
+              {model.itemType && !isBF && !(model.itemType || '').toLowerCase().includes('بلاک فرایدەی') && !(model.itemType || '').toLowerCase().includes('black friday') && (
                 <>
                   <span>•</span>
                   <span 
