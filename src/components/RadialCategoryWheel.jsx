@@ -556,20 +556,17 @@ export default function RadialCategoryWheel({
         }`} />
       </div>
 
-        {/* Section Label Above Lower Dual Wheels */}
+        {/* Clean Single Centered Outlet Wheel Section Above Site Footer */}
         <div className="relative z-20 w-full flex items-center justify-center mb-3">
-          <div className="px-4 py-1.5 rounded-full bg-black/30 backdrop-blur-md border border-white/15 text-[11px] sm:text-xs font-normal text-white/85 flex items-center gap-2">
-            <span>بەش و ئایتمەکانی ئاوتلێت و سێتەکانی بلاک فرایدەی</span>
+          <div className="px-5 py-1.5 rounded-full bg-black/30 backdrop-blur-md border border-amber-300/25 text-xs font-normal text-amber-100 flex items-center gap-2">
+            <span>بەش و ئایتمەکانی ئاوتلێت (کەتەگۆری گشتی ئاوتلێت)</span>
           </div>
         </div>
 
-      {/* 3. Expansive Full-Size Dual Wheels (سرێچ بۆ فوول سایز بە هەموو قیاسێک) */}
+      {/* 3. Expansive Single Centered Outlet Wheel (ساف و ناوەندگەرا - بلاک فرایدەی شاردراوەتەوە) */}
       <div className="relative z-10 w-full mx-auto flex-1 flex flex-col justify-between">
         
-        {/* Wheels Grid: Both wheels proudly side-by-side stretching to fill screen */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-8 xl:gap-12 items-center justify-items-center flex-1 my-auto w-full">
-          
-          {/* Outlet Wheel (بەشەکانی ئاوتلێت - بێ سنور و فوول سایز) */}
+        <div className="flex items-center justify-center flex-1 my-auto w-full max-w-[700px] mx-auto">
           <SingleWheel
             wheelId="outlet"
             title="بەشەکانی ئاوتلێت"
@@ -588,27 +585,6 @@ export default function RadialCategoryWheel({
             centerHubType="outlet"
             centerCount={outletCount}
           />
-
-          {/* Black Friday Sets Wheel (سێتەکانی بلاک فرایدەی - بێ سنور و فوول سایز) */}
-          <SingleWheel
-            wheelId="black_friday"
-            title="سێتەکانی بلاک فرایدەی"
-            icon={Crown}
-            headerBadge={`${bfCount} سێت`}
-            badgeTone="gold"
-            modules={bfModules}
-            selectedCategory={selectedCategory}
-            onSelectCategory={(catId) => handleSelect('black_friday', catId)}
-            isWheelActive={campaign === 'black_friday'}
-            onActivateWheel={() => {
-              if (setCampaign) setCampaign('black_friday');
-              if (onSelectCategory) onSelectCategory('all');
-            }}
-            logoUrl={logoUrl}
-            centerHubType="bf"
-            centerCount={bfCount}
-          />
-
         </div>
 
         {/* 4. Scroll Back Up Indicator to Filtered Models Above */}
@@ -618,14 +594,14 @@ export default function RadialCategoryWheel({
             className="group flex flex-col items-center gap-1.5 cursor-pointer text-white/80 hover:text-white transition-all transform hover:scale-105 active:scale-95"
           >
             <div className={`flex items-center gap-2.5 px-6 py-2 rounded-full backdrop-blur-xl border text-xs font-normal shadow-xl transition-all ${
-              selectedCategory && selectedCategory !== 'all' && campaign !== 'christmas'
-                ? (campaign === 'black_friday' ? 'bg-amber-500/25 border-amber-400/50 text-amber-200' : 'bg-red-500/25 border-red-400/50 text-red-200')
+              selectedCategory && selectedCategory !== 'all' && campaign === 'outlet'
+                ? 'bg-amber-400/25 border-amber-400/60 text-amber-100'
                 : 'bg-white/15 hover:bg-white/25 border-white/25 text-white'
             }`}>
               <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
               <span>
-                {selectedCategory && selectedCategory !== 'all' && campaign !== 'christmas'
-                  ? `بەشی ${(campaign === 'black_friday' ? bfModules : outletModules).find(m => m.id === selectedCategory)?.name || ''} لە سەرەوە کرایەوە`
+                {selectedCategory && selectedCategory !== 'all' && campaign === 'outlet'
+                  ? `بەشی ${outletModules.find(m => m.id === selectedCategory)?.name || ''} لە سەرەوە کرایەوە`
                   : 'سەرکەوتن بۆ بینینی مۆدێلەکانی سەرەوە'}
               </span>
               <ChevronUp className="w-4 h-4 text-white group-hover:-translate-y-1 transition-transform animate-bounce" />

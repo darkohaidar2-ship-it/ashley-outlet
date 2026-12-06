@@ -79,6 +79,7 @@ function mapSettingsFromDB(s) {
     categoryColors: (extra.categoryColors && typeof extra.categoryColors === 'object') ? extra.categoryColors : {},
     currency: extra.currency || 'USD',
     logoSubtitle: extra.logoSubtitle !== undefined ? extra.logoSubtitle : 'SULAIMANIYAH',
+    seasonalTheme: extra.seasonalTheme || 'christmas_velvet',
     christmasConfig: (extra.christmasConfig && typeof extra.christmasConfig === 'object')
       ? {
           categories: Array.isArray(extra.christmasConfig.categories) && extra.christmasConfig.categories.length > 0
@@ -668,6 +669,7 @@ export const catalogService = {
 
     const currency = settingsData.currency || existingExtra.currency || 'USD';
     const logoSubtitle = settingsData.logoSubtitle !== undefined ? settingsData.logoSubtitle : (existingExtra.logoSubtitle || 'SULAIMANIYAH');
+    const seasonalTheme = settingsData.seasonalTheme || existingExtra.seasonalTheme || 'christmas_velvet';
     const christmasConfig = (settingsData.christmasConfig && typeof settingsData.christmasConfig === 'object')
       ? settingsData.christmasConfig
       : (existingExtra.christmasConfig || DEFAULT_CHRISTMAS_CONFIG);
@@ -682,6 +684,7 @@ export const catalogService = {
       categoryColors,
       currency,
       logoSubtitle,
+      seasonalTheme,
       christmasConfig,
     };
 

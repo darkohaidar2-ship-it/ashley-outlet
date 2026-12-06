@@ -100,6 +100,7 @@ export default function AdminModal({
   const [settingsTab, setSettingsTab] = useState('slideshow'); // 'slideshow' | 'logo' | 'colors'
   const [logoSubtitle, setLogoSubtitle] = useState(() => settings?.logoSubtitle !== undefined ? settings.logoSubtitle : 'SULAIMANIYAH');
   const [currencyChoice, setCurrencyChoice] = useState(() => settings?.currency || 'USD');
+  const [seasonalThemeChoice, setSeasonalThemeChoice] = useState(() => settings?.seasonalTheme || 'christmas_velvet');
 
   // Custom Colors State
   const [customCategoryColors, setCustomCategoryColors] = useState({});
@@ -151,6 +152,7 @@ export default function AdminModal({
       }
       if (settings.logoSubtitle !== undefined) setLogoSubtitle(settings.logoSubtitle);
       if (settings.currency) setCurrencyChoice(settings.currency);
+      if (settings.seasonalTheme) setSeasonalThemeChoice(settings.seasonalTheme);
       if (settings.categoryColors && typeof settings.categoryColors === 'object') {
         setCustomCategoryColors(settings.categoryColors);
       } else {
@@ -799,6 +801,7 @@ export default function AdminModal({
                 categoryColors: customCategoryColors,
                 currency: currencyChoice,
                 logoSubtitle: logoSubtitle,
+                seasonalTheme: seasonalThemeChoice,
                 christmasConfig: settings?.christmasConfig
               };
 
@@ -1460,8 +1463,35 @@ export default function AdminModal({
                           : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
                       }`}
                     >
-                      <span>د.ع دیناری عێراقی (IQD)</span>
+                      <span>د.ع دینار (IQD)</span>
                     </button>
+                  </div>
+                </div>
+
+                {/* Storefront Site-Wide Theme Choice (Admin Only) */}
+                <div className="pt-2 border-t border-slate-200">
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    تێمی سەرەکی ماڵپەڕ (بۆ کڕیار و فرۆشیار)
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { id: 'christmas_velvet', label: '🎄 مەخمەڵی + بەفر' },
+                      { id: 'christmas_frost', label: '❄️ بەفراوی شین' },
+                      { id: 'classic', label: '✨ سپی ستاندارد' },
+                    ].map((th) => (
+                      <button
+                        key={th.id}
+                        type="button"
+                        onClick={() => setSeasonalThemeChoice(th.id)}
+                        className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                          seasonalThemeChoice === th.id
+                            ? 'bg-[#7a0e19] text-amber-200 border-amber-400 shadow-sm'
+                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                        }`}
+                      >
+                        {th.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>

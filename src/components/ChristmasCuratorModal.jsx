@@ -61,6 +61,7 @@ export default function ChristmasCuratorModal({
 
   const [search, setSearch] = useState('');
   const [sourceCatFilter, setSourceCatFilter] = useState('all');
+  const [sourceCampaignFilter, setSourceCampaignFilter] = useState('all'); // 'all' | 'outlet' | 'bf_archive'
   const [onlySelected, setOnlySelected] = useState(false);
   const [bulkTargetCatId, setBulkTargetCatId] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -84,10 +85,27 @@ export default function ChristmasCuratorModal({
 
   const selectedCount = useMemo(() => Object.keys(modelMap || {}).length, [modelMap]);
 
+  const isBfArchivedModel = (m) => {
+    const st = (m?.itemType || m?.sku || '').toLowerCase();
+    return st.includes('بلاک فرایدەی') || st.includes('black friday');
+  };
+
+  const bfArchiveCount = useMemo(
+    () => (models || []).filter((m) => isBfArchivedModel(m)).length,
+    [models]
+  );
+  const outletSourceCount = useMemo(
+    () => (models || []).filter((m) => !isBfArchivedModel(m)).length,
+    [models]
+  );
+
   const filteredModels = useMemo(() => {
     return (models || []).filter((m) => {
       const isSelected = Boolean(modelMap[m.id]);
+      const isBF = isBfArchivedModel(m);
       if (onlySelected && !isSelected) return false;
+      if (sourceCampaignFilter === 'bf_archive' && !isBF) return false;
+      if (sourceCampaignFilter === 'outlet' && isBF) return false;
       if (sourceCatFilter !== 'all' && m.categoryId !== sourceCatFilter) return false;
       if (search.trim()) {
         const q = search.toLowerCase();
@@ -99,7 +117,7 @@ export default function ChristmasCuratorModal({
       }
       return true;
     });
-  }, [models, modelMap, onlySelected, sourceCatFilter, search]);
+  }, [models, modelMap, onlySelected, sourceCampaignFilter, sourceCatFilter, search]);
 
   if (!isOpen) return null;
 
@@ -298,6 +316,30 @@ export default function ChristmasCuratorModal({
                 >
                   تەنها دیاریکراوەکان ({selectedCount})
                 </button>
+              </div>
+
+              {/* Source Campaign Quick Tabs: All / Outlet / Black Friday Archive */}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {[
+                  { id: 'all', label: `هەموو کاڵاکان (${models.length})` },
+                  { id: 'outlet', label: `🏷️ ئاوتلێت (${outletSourceCount})` },
+                  { id: 'bf_archive', label: `📦 ئەرشیفی بلاک فرایدەی (${bfArchiveCount})` },
+                ].map((sc) => (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    onClick={() => setSourceCampaignFilter(sc.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      sourceCampaignFilter === sc.id
+                        ? sc.id === 'bf_archive'
+                          ? 'bg-slate-900 text-amber-300 border-amber-400/60'
+                          : 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {sc.label}
+                  </button>
+                ))}
               </div>
 
               {/* Bulk Controls */}

@@ -15,6 +15,8 @@ export default function ProductModal({
   collectionName,
   logoUrl,
   statusColors = {},
+  isAdmin = false,
+  hideBlackFridayStyle = true,
   onClose,
   onPrint,
   onOpenSlideshow,
@@ -70,7 +72,7 @@ export default function ProductModal({
 
   if (!model) return null;
 
-  const isBF = Boolean(
+  const isBF = !hideBlackFridayStyle && Boolean(
     (model?.itemType || model?.sku || '').toLowerCase().includes('بلاک فرایدەی') ||
     (model?.itemType || model?.sku || '').toLowerCase().includes('black friday')
   );
@@ -431,7 +433,7 @@ export default function ProductModal({
               <Printer className="w-5 h-5 text-black" />
               <span className="text-sm font-black tracking-wide">PRINT</span>
             </button>
-            {onOpenStudio && (
+            {isAdmin && onOpenStudio && (
               <button
                 type="button"
                 onClick={() => onOpenStudio(model)}

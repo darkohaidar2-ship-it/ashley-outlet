@@ -15,7 +15,8 @@ import {
   X,
   Menu,
   Sparkles,
-  Gift
+  Gift,
+  Archive
 } from 'lucide-react';
 
 const L = (lang, ku, ar, en) => (lang === 'ar' ? ar : lang === 'en' ? en : ku);
@@ -64,7 +65,8 @@ export default function AdminShell({
   openInstallModal,
   openStudioModal,
   openCuratorModal,
-  seasonalTheme = 'classic',
+  openBfArchive,
+  seasonalTheme = 'christmas_velvet',
   setSeasonalTheme,
   onBatchPrint,
   filteredCount,
@@ -128,6 +130,9 @@ export default function AdminShell({
       <NavItem icon={Sliders} label={t.settings || L(lang, 'ڕێکخستنەکان', 'الإعدادات', 'Settings')} onClick={go(openSettingsModal)} />
       {openCuratorModal && (
         <NavItem icon={Gift} label={L(lang, 'مۆدێل و بەشەکانی کریسمس', 'منتجات الكريسماس', 'Curate Christmas')} onClick={go(openCuratorModal)} />
+      )}
+      {openBfArchive && (
+        <NavItem icon={Archive} label={L(lang, '📦 ئەرشیفی بلاک فرایدەی', 'أرشيف بلاك فرايدي', 'BF Archive')} onClick={go(openBfArchive)} />
       )}
       {openStudioModal && (
         <NavItem icon={Sparkles} label={L(lang, 'ستۆدیۆی پۆستەری سەری ساڵ 🎄', 'استوديو ملصقات رأس السنة 🎄', 'Holiday Studio 🎄')} onClick={go(openStudioModal)} />

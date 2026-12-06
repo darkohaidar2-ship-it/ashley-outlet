@@ -72,29 +72,36 @@ export default function App() {
   const [campaign, setCampaign] = useState(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
-      return params.get('campaign') || localStorage.getItem('ashley_campaign') || 'outlet';
+      const paramC = params.get('campaign');
+      if (paramC) return paramC;
+      const saved = localStorage.getItem('ashley_campaign');
+      if (saved && saved !== 'black_friday') return saved;
     }
     return 'outlet';
   });
 
-  const [seasonalTheme, setSeasonalTheme] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('ashley_seasonal_theme') || 'classic';
+  const [seasonalThemeOverride, setSeasonalThemeOverride] = useState(null);
+  const seasonalTheme = seasonalThemeOverride || data.settings?.seasonalTheme || 'christmas_velvet';
+
+  const handleSetSeasonalTheme = useCallback(async (nextTheme) => {
+    setSeasonalThemeOverride(nextTheme);
+    if (isAdmin) {
+      lastLocalMutationRef.current = Date.now();
+      const updatedSettings = { ...(data.settings || {}), seasonalTheme: nextTheme };
+      setData((prev) => {
+        const updated = { ...prev, settings: updatedSettings };
+        catalogService.updateSnapshotCache(updated);
+        return updated;
+      });
+      await catalogService.saveSettings(updatedSettings);
     }
-    return 'classic';
-  });
+  }, [isAdmin, data.settings]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
       localStorage.setItem('ashley_campaign', campaign);
     }
   }, [campaign]);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('ashley_seasonal_theme', seasonalTheme);
-    }
-  }, [seasonalTheme]);
 
   const [selectedCategory, setSelectedCategory] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -586,28 +593,44 @@ export default function App() {
     }).length;
   }, [data.models]);
 
-  // If Black Friday has no items, automatically fall back to outlet so the catalog is never empty
+  // Protect archived Black Friday items from showing to public shoppers/salespeople;
+  // fallback automatically to Christmas (or Outlet) when logged out.
   useEffect(() => {
-    if (bfCount === 0 && campaign === 'black_friday' && !isLoading) {
+    if (!isAdmin && campaign === 'black_friday') {
+      setCampaign(christmasCount > 0 ? 'christmas' : 'outlet');
+    } else if (bfCount === 0 && campaign === 'black_friday' && !isLoading) {
       setCampaign('outlet');
     }
-  }, [bfCount, campaign, isLoading]);
+  }, [isAdmin, bfCount, christmasCount, campaign, isLoading]);
 
   // All categories are always accessible and visible
   const activeCategories = data.categories || [];
 
+  // Storefront-visible models exclude retired Black Friday items (unless explicitly curated into Christmas)
+  const storefrontVisibleModels = useMemo(() => {
+    return (data.models || []).filter((m) => {
+      if (isAdmin) return true;
+      const isBFItem = (m.itemType || m.sku || '').toLowerCase().includes('بلاک فرایدەی') ||
+                       (m.itemType || m.sku || '').toLowerCase().includes('black friday');
+      return !isBFItem || isModelInChristmas(m);
+    });
+  }, [data.models, isAdmin, isModelInChristmas]);
+
   // Filter & Sort Models for Grid View
   const filteredModels = useMemo(() => {
     const list = (data.models || []).filter((model) => {
-      // 0. Campaign Filter (کریسمس vs بلاک فرایدەی vs ئاوتلێت vs هەمووی)
+      // 0. Campaign Filter (کریسمس vs ئاوتلێت vs ئەرشیفی بلاک فرایدەی بۆ ئەدمین)
       const isBFItem = (model.itemType || model.sku || '').toLowerCase().includes('بلاک فرایدەی') || 
                        (model.itemType || model.sku || '').toLowerCase().includes('black friday');
       if (campaign === 'christmas') {
         if (!isModelInChristmas(model)) return false;
       } else if (campaign === 'black_friday') {
-        if (!isBFItem) return false;
+        if (!isAdmin || !isBFItem) return false;
       } else if (campaign === 'outlet') {
         if (isBFItem) return false;
+      } else {
+        // 'all' — hide un-curated retired Black Friday items from non-admin storefront
+        if (!isAdmin && isBFItem && !isModelInChristmas(model)) return false;
       }
 
       // 1. Category Filter
@@ -924,8 +947,12 @@ export default function App() {
     openInstallModal: () => setIsInstallModalOpen(true),
     openStudioModal: () => handleOpenStudio(null),
     openCuratorModal: handleOpenCurator,
+    openBfArchive: () => {
+      handleSelectCampaign('black_friday');
+      setViewMode('grid');
+    },
     seasonalTheme,
-    setSeasonalTheme,
+    setSeasonalTheme: handleSetSeasonalTheme,
     onBatchPrint: handleBatchPrint,
     filteredCount: filteredModels.length
   };
@@ -960,6 +987,8 @@ export default function App() {
       outletCount={outletCount}
       christmasCount={christmasCount}
       christmasCategories={christmasCategories}
+      seasonalTheme={seasonalTheme}
+      isAdmin={isAdmin}
       onOpenCurator={handleOpenCurator}
       embedded={useAdminShell}
     />
@@ -970,13 +999,17 @@ export default function App() {
 
   const productGrid = filteredModels.length === 0 ? (
     <div className={`text-center py-20 rounded-3xl border max-w-md mx-auto p-8 ${
-      campaign === 'black_friday' ? 'bg-[#121217] border-orange-500/20 text-white' : 'bg-white border-slate-200'
+      campaign === 'black_friday'
+        ? 'bg-[#121217] border-orange-500/20 text-white'
+        : seasonalTheme === 'christmas_velvet' && !useAdminShell
+          ? 'bg-black/30 backdrop-blur-md border-amber-300/25 text-white'
+          : 'bg-white border-slate-200 text-slate-900'
     }`}>
       <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 ${
         campaign === 'black_friday'
           ? 'bg-orange-500/10 text-orange-400'
           : campaign === 'christmas'
-            ? 'bg-rose-50 text-rose-700'
+            ? 'bg-amber-400/15 text-amber-300'
             : 'bg-blue-50 text-blue-600'
       }`}>
         {campaign === 'christmas' ? <Sparkles className="w-8 h-8" /> : <PackageOpen className="w-8 h-8" />}
@@ -986,12 +1019,14 @@ export default function App() {
           ? 'هێشتا مۆدێل بۆ کەمپەینی کریسمس دیاری نەکراوە'
           : t.noResultsFound}
       </h4>
-      <p className="text-xs text-slate-400 mt-1">
+      <p className={`text-xs mt-1 ${seasonalTheme === 'christmas_velvet' && !useAdminShell ? 'text-amber-100/75' : 'text-slate-400'}`}>
         {campaign === 'christmas' && christmasCount === 0
-          ? 'مۆدێل و کەتەگۆرییە تایبەتەکانت بۆ کریسمس هەڵبژێرە یان لە ئاوتلێت و بلاک فرایدەی خوارەوە بگەڕێ'
+          ? isAdmin
+            ? 'مۆدێل و کەتەگۆرییە تایبەتەکانت بۆ کریسمس هەڵبژێرە (دەتوانیت لە ئاوتلێت یان ئەرشیفی بلاک فرایدەی وەریانبگریت)'
+            : 'تکایە لە سەرەوە یان خوارەوە سەردانی بەشی «ئاوتلێت» بکە تا مۆدێلەکان بەم زووانە بڵاو دەبنەوە'
           : 'تکایە گەڕانەکەت بگۆڕە یان فلتەرەکان لابدە'}
       </p>
-      {campaign === 'christmas' && (
+      {campaign === 'christmas' && isAdmin && (
         <button
           type="button"
           onClick={handleOpenCurator}
@@ -1009,15 +1044,15 @@ export default function App() {
           : 'grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5'
       }`}>
         {visibleModels.map((model) => {
-          const isBFModel = campaign === 'black_friday' || 
-            (model.itemType || model.sku || '').toLowerCase().includes('بلاک فرایدەی') ||
-            (model.itemType || model.sku || '').toLowerCase().includes('black friday');
+          const isBFSource = (model.itemType || model.sku || '').toLowerCase().includes('بلاک فرایدەی') ||
+                             (model.itemType || model.sku || '').toLowerCase().includes('black friday');
+          const isBFModel = campaign === 'black_friday' && isBFSource;
           return (
             <ProductCard
               key={model.id}
               model={model}
               t={t}
-              categoryName={getCategoryName(model.categoryId, isBFModel)}
+              categoryName={getCategoryName(model.categoryId, isBFSource)}
               collectionName={getCollectionName(model.collectionId)}
               isAdmin={isAdmin}
               statusColors={statusColors}
@@ -1122,8 +1157,8 @@ export default function App() {
     pageContent = (
       <Suspense fallback={<CatalogSkeletonGrid />}>
         <SlideshowView
-          models={filteredModels.length > 0 ? filteredModels : (data.models || [])}
-          allModels={data.models || []}
+          models={filteredModels.length > 0 ? filteredModels : storefrontVisibleModels}
+          allModels={storefrontVisibleModels}
           categories={data.categories || []}
           collections={data.collections || []}
           t={t}
@@ -1140,7 +1175,7 @@ export default function App() {
           onOpenSettings={() => setAdminModal({ isOpen: true, type: 'settings', editingModel: null })}
           initialIndex={slideshowIndex}
         />
-        <Footer t={t} lang={lang} />
+        <Footer seasonalTheme={seasonalTheme} />
       </Suspense>
     );
   } else if (isAdmin) {
@@ -1178,11 +1213,11 @@ export default function App() {
           </div>
         </div>
         {dualWheelsSection}
-        <Footer t={t} lang={lang} />
+        <Footer seasonalTheme={seasonalTheme} />
       </div>
     );
   } else {
-    /* STOREFRONT (salesperson browsing): Curated Models -> Outlet & BF Dual Wheels -> Footer Details */
+    /* STOREFRONT (salesperson browsing): Curated Models -> Outlet Wheel -> Footer Details */
     pageContent = (
       <>
         <div id="catalog-content-anchor" className="scroll-mt-6">
@@ -1192,7 +1227,7 @@ export default function App() {
                 <AdminDashboard
                   lang={lang}
                   t={t}
-                  models={data.models || []}
+                  models={storefrontVisibleModels}
                   categories={data.categories || []}
                   collections={data.collections || []}
                   customStatuses={customStatuses}
@@ -1210,7 +1245,7 @@ export default function App() {
           )}
         </div>
         {dualWheelsSection}
-        <Footer t={t} lang={lang} />
+        <Footer seasonalTheme={seasonalTheme} />
       </>
     );
   }
@@ -1220,13 +1255,13 @@ export default function App() {
       campaign === 'black_friday'
         ? 'bg-[#0b0b0e] text-slate-100'
         : seasonalTheme === 'christmas_velvet'
-          ? 'bg-[#fcf7f6] text-slate-900'
+          ? 'bg-gradient-to-b from-[#330409] via-[#220307] to-[#120204] text-white'
           : seasonalTheme === 'christmas_frost'
             ? 'bg-sky-50/70 text-slate-900'
             : 'bg-slate-50 text-slate-900'
     }`}>
 
-      {/* Seasonal Snowfall Overlay (only mounted when Christmas theme is toggled on) */}
+      {/* Seasonal Snowfall Overlay (only mounted when Christmas theme is active) */}
       {seasonalTheme !== 'classic' && (
         <Suspense fallback={null}>
           <ChristmasSnowfall theme={seasonalTheme} />
@@ -1245,6 +1280,7 @@ export default function App() {
               totalChristmasModels={christmasCount}
               selectedCategory={selectedCategory}
               campaign={campaign}
+              isAdmin={isAdmin}
               onSelectChristmasCategory={(catId) => {
                 userPickedCampaignRef.current = true;
                 setCampaign('christmas');
@@ -1256,7 +1292,6 @@ export default function App() {
               onOpenCurator={handleOpenCurator}
               onOpenStudio={() => handleOpenStudio(null)}
               seasonalTheme={seasonalTheme}
-              setSeasonalTheme={setSeasonalTheme}
               logoUrl={data.settings?.logoUrl || ''}
             />
 
@@ -1283,13 +1318,15 @@ export default function App() {
           <Suspense fallback={null}>
             <ProductModal
               model={detailModel}
-              models={filteredModels.length > 0 ? filteredModels : (data.models || [])}
+              models={filteredModels.length > 0 ? filteredModels : storefrontVisibleModels}
               onSelectModel={(m) => setDetailModel(m)}
               t={t}
               categoryName={getCategoryName(detailModel.categoryId, (detailModel.itemType || detailModel.sku || '').toLowerCase().includes('بلاک فرایدەی') || (detailModel.itemType || detailModel.sku || '').toLowerCase().includes('black friday'))}
               collectionName={getCollectionName(detailModel.collectionId)}
               logoUrl={data.settings?.logoUrl || ''}
               statusColors={data.settings?.customItemTypeColors || {}}
+              isAdmin={isAdmin}
+              hideBlackFridayStyle={campaign !== 'black_friday'}
               onClose={() => setDetailModel(null)}
               onPrint={handlePrintSingle}
               onOpenStudio={(m) => handleOpenStudio(m)}
@@ -1371,7 +1408,7 @@ export default function App() {
               currency={t.currency}
               lang={lang}
               seasonalTheme={seasonalTheme}
-              setSeasonalTheme={setSeasonalTheme}
+              setSeasonalTheme={handleSetSeasonalTheme}
             />
           </Suspense>
         )}

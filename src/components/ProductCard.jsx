@@ -14,7 +14,7 @@ function ProductCard({
   statusColors = {},
   isBlackFriday = false,
   isChristmasModel = false,
-  seasonalTheme = 'classic',
+  seasonalTheme = 'christmas_velvet',
   onOpenDetails,
   onOpenSlideshow,
   onOpenStudio,
@@ -23,7 +23,7 @@ function ProductCard({
   onEdit,
   onDelete
 }) {
-  const isBF = isBlackFriday || (model.itemType || model.sku || '').toLowerCase().includes('بلاک فرایدەی');
+  const isBF = isBlackFriday;
 
   // Pre-cache full image on hover/touch so modal opens instantaneously with 0ms delay
   const handlePreloadHero = () => {
@@ -238,7 +238,7 @@ function ProductCard({
                 <Gift className="w-4 h-4" />
               </button>
             )}
-            {onOpenStudio && (
+            {isAdmin && onOpenStudio && (
               <button
                 type="button"
                 onClick={() => onOpenStudio(model)}

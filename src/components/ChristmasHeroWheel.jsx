@@ -56,11 +56,11 @@ export default function ChristmasHeroWheel({
   totalChristmasModels = 0,
   selectedCategory = 'all',
   campaign = 'christmas',
+  isAdmin = false,
   onSelectChristmasCategory,
   onOpenCurator,
   onOpenStudio,
-  seasonalTheme = 'classic',
-  setSeasonalTheme,
+  seasonalTheme = 'christmas_velvet',
   logoUrl = '',
 }) {
   const [hoveredId, setHoveredId] = useState(null);
@@ -221,62 +221,43 @@ export default function ChristmasHeroWheel({
         />
       </div>
 
-      {/* 2. TOP BAR: TITLE, CURATOR & THEME CONTROLS */}
+      {/* 2. TOP BAR: CLEAN LUXURY TITLE FOR ALL + ADMIN CONTROLS STRICTLY FOR ADMIN */}
       <div className="relative z-20 max-w-[1500px] w-full mx-auto flex flex-col sm:flex-row items-center justify-between gap-2.5 pt-1">
-        <div className="flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-black/35 backdrop-blur-md border border-amber-300/30 shadow-lg">
+        <div className="flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-black/35 backdrop-blur-md border border-amber-300/30 shadow-lg mx-auto sm:mx-0">
           <Sparkles className="w-4 h-4 text-amber-300 animate-pulse shrink-0" />
           <span className="text-xs sm:text-sm font-normal text-amber-100 tracking-wide">
-            ئۆفەر و کەمپەینی تایبەتی کریسمس و سەری ساڵ
+            کەمپەینی کریسمس و سەری ساڵ • ئاشڵی ئاوتلێت
           </span>
           <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-mono text-[11px] font-bold">
             {totalChristmasModels} مۆدێل
           </span>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap justify-center">
-          {onOpenCurator && (
-            <button
-              type="button"
-              onClick={onOpenCurator}
-              className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-105 text-slate-950 text-xs font-bold shadow-lg flex items-center gap-1.5 cursor-pointer transition-all"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>دیاریکردنی مۆدێل و کەتەگۆری کریسمس</span>
-            </button>
-          )}
+        {isAdmin && (
+          <div className="flex items-center gap-2 flex-wrap justify-center">
+            {onOpenCurator && (
+              <button
+                type="button"
+                onClick={onOpenCurator}
+                className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-105 text-slate-950 text-xs font-bold shadow-lg flex items-center gap-1.5 cursor-pointer transition-all"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>دیاریکردنی مۆدێل و کەتەگۆری کریسمس</span>
+              </button>
+            )}
 
-          {onOpenStudio && (
-            <button
-              type="button"
-              onClick={onOpenStudio}
-              className="px-3 py-1.5 rounded-full bg-black/45 hover:bg-black/65 text-amber-200 border border-amber-300/35 text-xs font-normal flex items-center gap-1.5 backdrop-blur-md cursor-pointer transition-all"
-            >
-              <Gift className="w-3.5 h-3.5 text-rose-400" />
-              <span>ستۆدیۆی پۆستەر & AI</span>
-            </button>
-          )}
-
-          {setSeasonalTheme && (
-            <div className="flex items-center p-0.5 rounded-full bg-black/40 border border-white/15 text-[11px]">
-              {[
-                { id: 'classic', label: 'ستاندارد' },
-                { id: 'christmas_velvet', label: '🎄 مەخمەڵی' },
-                { id: 'christmas_frost', label: '❄️ بەفراوی' },
-              ].map((th) => (
-                <button
-                  key={th.id}
-                  type="button"
-                  onClick={() => setSeasonalTheme(th.id)}
-                  className={`px-2.5 py-1 rounded-full transition-all cursor-pointer ${
-                    seasonalTheme === th.id ? 'bg-white text-slate-950 font-bold' : 'text-white/80 hover:text-white'
-                  }`}
-                >
-                  {th.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+            {onOpenStudio && (
+              <button
+                type="button"
+                onClick={onOpenStudio}
+                className="px-3 py-1.5 rounded-full bg-black/45 hover:bg-black/65 text-amber-200 border border-amber-300/35 text-xs font-normal flex items-center gap-1.5 backdrop-blur-md cursor-pointer transition-all"
+              >
+                <Gift className="w-3.5 h-3.5 text-rose-400" />
+                <span>ستۆدیۆی پۆستەر & AI</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* 3. CENTER HERO: CHRISTMAS WHEEL INSIDE ANIMATED SANTA SLEIGH & PRANCING REINDEER */}
