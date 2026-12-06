@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { Printer, Edit3, Trash2, ImageOff } from 'lucide-react';
+import { Printer, Edit3, Trash2, ImageOff, Sparkles } from 'lucide-react';
 import { getStatusBadgeStyle } from '../utils/statusColors';
 import { getOptimizedImageUrl } from '../utils/imageUrl';
 import { preloadAndCacheImage } from '../utils/imageLocalCache';
@@ -13,8 +13,10 @@ function ProductCard({
   isAdmin,
   statusColors = {},
   isBlackFriday = false,
+  seasonalTheme = 'classic',
   onOpenDetails,
   onOpenSlideshow,
+  onOpenStudio,
   onPrintSingle,
   onEdit,
   onDelete
@@ -47,7 +49,11 @@ function ProductCard({
       className={`group relative flex flex-col rounded-3xl p-2 transition-all duration-300 ${
         isBF
           ? 'bg-gradient-to-b from-[#191922] via-[#14141b] to-[#0c0c10] border-2 border-orange-500/40 hover:border-amber-400 shadow-[0_8px_30px_rgba(0,0,0,0.6)] hover:shadow-[0_20px_50px_-10px_rgba(255,107,0,0.45)] text-white ring-1 ring-amber-400/20'
-          : 'bg-white border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-blue-200 hover:shadow-[0_20px_40px_-20px_rgba(37,99,235,0.35)] text-slate-900'
+          : seasonalTheme === 'christmas_velvet'
+            ? 'bg-white border border-rose-300/80 shadow-[0_6px_22px_-12px_rgba(153,27,27,0.28)] hover:border-amber-400 hover:shadow-[0_18px_40px_-16px_rgba(180,83,9,0.35)] text-slate-900 ring-1 ring-amber-400/20'
+            : seasonalTheme === 'christmas_frost'
+              ? 'bg-white border border-sky-300/80 shadow-[0_6px_22px_-12px_rgba(2,132,199,0.24)] hover:border-rose-400 hover:shadow-[0_18px_40px_-16px_rgba(220,38,38,0.28)] text-slate-900'
+              : 'bg-white border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-blue-200 hover:shadow-[0_20px_40px_-20px_rgba(37,99,235,0.35)] text-slate-900'
       }`}
     >
 
@@ -207,6 +213,20 @@ function ProductCard({
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
+            {onOpenStudio && (
+              <button
+                type="button"
+                onClick={() => onOpenStudio(model)}
+                className={`p-2 active:scale-95 rounded-xl transition-colors cursor-pointer ${
+                  isBF
+                    ? 'text-amber-300 hover:text-amber-200 bg-neutral-900 hover:bg-neutral-800 border border-neutral-800'
+                    : 'text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200/60'
+                }`}
+                title="ستۆدیۆی پۆستەری کریسمس و AI"
+              >
+                <Sparkles className="w-4 h-4" />
+              </button>
+            )}
             <button
               onClick={() => onPrintSingle(model)}
               className={`p-2 active:scale-95 rounded-xl transition-colors cursor-pointer ${

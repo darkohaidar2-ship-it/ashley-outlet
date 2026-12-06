@@ -13,7 +13,8 @@ import {
   LogOut,
   Search,
   X,
-  Menu
+  Menu,
+  Sparkles
 } from 'lucide-react';
 
 const L = (lang, ku, ar, en) => (lang === 'ar' ? ar : lang === 'en' ? en : ku);
@@ -60,6 +61,9 @@ export default function AdminShell({
   openSettingsModal,
   openPriceMatcherModal,
   openInstallModal,
+  openStudioModal,
+  seasonalTheme = 'classic',
+  setSeasonalTheme,
   onBatchPrint,
   filteredCount,
   children
@@ -120,6 +124,9 @@ export default function AdminShell({
         <NavItem icon={Printer} label={t.print || L(lang, 'چاپکردن', 'طباعة', 'Print')} badge={filteredCount} onClick={go(onBatchPrint)} />
       )}
       <NavItem icon={Sliders} label={t.settings || L(lang, 'ڕێکخستنەکان', 'الإعدادات', 'Settings')} onClick={go(openSettingsModal)} />
+      {openStudioModal && (
+        <NavItem icon={Sparkles} label={L(lang, 'ستۆدیۆی پۆستەری سەری ساڵ 🎄', 'استوديو ملصقات رأس السنة 🎄', 'Holiday Studio 🎄')} onClick={go(openStudioModal)} />
+      )}
       <NavItem icon={Download} label={L(lang, 'دابەزاندنی ئەپ', 'تثبيت التطبيق', 'Install app')} onClick={go(openInstallModal)} />
 
       <div className="mt-auto pt-4 space-y-3">
@@ -195,6 +202,26 @@ export default function AdminShell({
             </div>
 
             <div className="ms-auto flex items-center gap-2.5">
+              {setSeasonalTheme && (
+                <div className="hidden md:flex items-center bg-white/80 p-0.5 rounded-xl border border-slate-200/80 text-[11px] font-bold">
+                  {[
+                    { id: 'classic', label: 'ئاسایی' },
+                    { id: 'christmas_velvet', label: '🎄 مەخمەڵی' },
+                    { id: 'christmas_frost', label: '❄️ بەفراوی' },
+                  ].map((th) => (
+                    <button
+                      key={th.id}
+                      type="button"
+                      onClick={() => setSeasonalTheme(th.id)}
+                      className={`px-2 py-1 rounded-lg transition-all cursor-pointer ${
+                        seasonalTheme === th.id ? 'bg-[#7a0e19] text-white' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {th.label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <span className="hidden sm:inline text-[12px] font-bold text-slate-500">
                 {L(lang, 'بەڕێوەبەر', 'مدير', 'Admin')}
               </span>

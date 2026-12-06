@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Printer, CheckCircle2, AlertCircle, Tag, Layers, FileText, ImageOff, Share2, Check, Download, ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
+import { X, Printer, CheckCircle2, AlertCircle, Tag, Layers, FileText, ImageOff, Share2, Check, Download, ChevronLeft, ChevronRight, Maximize2, Sparkles } from 'lucide-react';
 import { downloadModelImage } from '../services/imageExportService';
 import { getStatusBadgeStyle } from '../utils/statusColors';
 import { getOptimizedImageUrl } from '../utils/imageUrl';
@@ -17,7 +17,8 @@ export default function ProductModal({
   statusColors = {},
   onClose,
   onPrint,
-  onOpenSlideshow
+  onOpenSlideshow,
+  onOpenStudio
 }) {
   const [copied, setCopied] = useState(false);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
@@ -430,6 +431,21 @@ export default function ProductModal({
               <Printer className="w-5 h-5 text-black" />
               <span className="text-sm font-black tracking-wide">PRINT</span>
             </button>
+            {onOpenStudio && (
+              <button
+                type="button"
+                onClick={() => onOpenStudio(model)}
+                className={`py-3 px-3.5 rounded-2xl flex items-center justify-center gap-1.5 transition-all active:scale-98 shadow-2xs cursor-pointer font-bold text-xs ${
+                  isBF
+                    ? 'bg-gradient-to-r from-rose-700 to-amber-600 text-white hover:brightness-110'
+                    : 'bg-gradient-to-r from-[#7a0e19] to-rose-700 hover:brightness-110 text-white'
+                }`}
+                title="دروستکردنی پۆستەری کریسمس و سەری ساڵ"
+              >
+                <Sparkles className="w-4 h-4 text-amber-300" />
+                <span className="hidden sm:inline">پۆستەر 🎄</span>
+              </button>
+            )}
             {model.image && (
               <button
                 onClick={() => downloadModelImage(model)}

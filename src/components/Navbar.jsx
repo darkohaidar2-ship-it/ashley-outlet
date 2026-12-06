@@ -15,7 +15,8 @@ import {
   Search,
   X,
   DollarSign,
-  Flame
+  Flame,
+  Sparkles
 } from 'lucide-react';
 
 export default function Navbar({ 
@@ -41,6 +42,9 @@ export default function Navbar({
   openSettingsModal,
   openPriceMatcherModal,
   openInstallModal,
+  openStudioModal,
+  seasonalTheme = 'classic',
+  setSeasonalTheme,
   onBatchPrint,
   filteredCount
 }) {
@@ -58,7 +62,13 @@ export default function Navbar({
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xl border-b border-slate-200/70 no-print">
+    <header className={`sticky top-0 z-30 backdrop-blur-xl no-print transition-colors duration-300 ${
+      seasonalTheme === 'christmas_velvet'
+        ? 'bg-rose-50/95 border-t-2 border-t-amber-400 border-b border-rose-200/90'
+        : seasonalTheme === 'christmas_frost'
+          ? 'bg-sky-50/95 border-t-2 border-t-rose-500 border-b border-sky-200/90'
+          : 'bg-white/95 border-b border-slate-200/70'
+    }`}>
       <div className="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-[54px] sm:h-[60px] md:h-[68px] gap-2">
           
@@ -272,6 +282,40 @@ export default function Navbar({
                   <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
                 </button>
               </div>
+            )}
+
+            {/* Holiday Studio & Theme Switcher */}
+            {openStudioModal && (
+              <button
+                type="button"
+                onClick={openStudioModal}
+                className="p-1.5 sm:px-2.5 sm:py-1.5 inline-flex items-center gap-1 text-white bg-gradient-to-r from-[#7a0e19] to-rose-700 hover:brightness-110 rounded-xl transition-all shrink-0 shadow-2xs cursor-pointer"
+                title="ستۆدیۆی پۆستەری کریسمس و AI"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                <span className="hidden xl:inline text-xs font-bold">ستۆدیۆی 🎄</span>
+              </button>
+            )}
+
+            {setSeasonalTheme && (
+              <button
+                type="button"
+                onClick={() => {
+                  const order = ['classic', 'christmas_velvet', 'christmas_frost'];
+                  const next = order[(order.indexOf(seasonalTheme) + 1) % order.length];
+                  setSeasonalTheme(next);
+                }}
+                className={`p-1.5 sm:px-2.5 sm:py-1.5 inline-flex items-center gap-1 rounded-xl border text-xs font-bold transition-all shrink-0 cursor-pointer ${
+                  seasonalTheme === 'christmas_velvet'
+                    ? 'bg-[#660b14] text-amber-200 border-amber-400/50'
+                    : seasonalTheme === 'christmas_frost'
+                      ? 'bg-sky-600 text-white border-sky-400'
+                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+                }`}
+                title="گۆڕینی تێمی ماڵپەڕ: ئاسایی / کریسمس مەخمەڵی / بەفراوی"
+              >
+                <span>{seasonalTheme === 'christmas_velvet' ? '🎄 مەخمەڵی' : seasonalTheme === 'christmas_frost' ? '❄️ بەفراوی' : '🎄 تێم'}</span>
+              </button>
             )}
 
             {/* Install App Icon Button */}

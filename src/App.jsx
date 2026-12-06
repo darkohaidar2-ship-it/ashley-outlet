@@ -17,6 +17,8 @@ const PrintSheet = lazy(() => import('./components/PrintSheet'));
 const AdminModal = lazy(() => import('./components/AdminModal'));
 const InstallModal = lazy(() => import('./components/InstallModal'));
 const PriceMatcherModal = lazy(() => import('./components/PriceMatcherModal'));
+const ChristmasStudioModal = lazy(() => import('./components/ChristmasStudioModal'));
+const ChristmasSnowfall = lazy(() => import('./components/ChristmasSnowfall'));
 
 const PAGE_SIZE = 24;
 
@@ -73,11 +75,24 @@ export default function App() {
     return 'outlet';
   });
 
+  const [seasonalTheme, setSeasonalTheme] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('ashley_seasonal_theme') || 'classic';
+    }
+    return 'classic';
+  });
+
   useEffect(() => {
     if (typeof window !== 'undefined') {
       localStorage.setItem('ashley_campaign', campaign);
     }
   }, [campaign]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('ashley_seasonal_theme', seasonalTheme);
+    }
+  }, [seasonalTheme]);
 
   const [selectedCategory, setSelectedCategory] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -132,6 +147,11 @@ export default function App() {
   });
 
   const [isPriceMatcherOpen, setIsPriceMatcherOpen] = useState(false);
+  const [studioModal, setStudioModal] = useState({ isOpen: false, model: null });
+
+  const handleOpenStudio = useCallback((model = null) => {
+    setStudioModal({ isOpen: true, model: model && model.id ? model : null });
+  }, []);
 
   // Apply price updates from PriceMatcherModal at App level
   const handleApplyMatchedPricesFromApp = async (updatedList) => {
@@ -768,6 +788,9 @@ export default function App() {
     openSettingsModal: () => setAdminModal({ isOpen: true, type: 'settings', editingModel: null }),
     openPriceMatcherModal: () => setIsPriceMatcherOpen(true),
     openInstallModal: () => setIsInstallModalOpen(true),
+    openStudioModal: () => handleOpenStudio(null),
+    seasonalTheme,
+    setSeasonalTheme,
     onBatchPrint: handleBatchPrint,
     filteredCount: filteredModels.length
   };
@@ -840,7 +863,9 @@ export default function App() {
               isAdmin={isAdmin}
               statusColors={statusColors}
               isBlackFriday={isBFModel}
+              seasonalTheme={seasonalTheme}
               onOpenDetails={handleOpenDetails}
+              onOpenStudio={handleOpenStudio}
               onPrintSingle={handlePrintSingle}
               onEdit={handleEditModel}
               onDelete={handleDeleteModel}
@@ -1000,8 +1025,21 @@ export default function App() {
 
   return (
     <div className={`min-h-screen flex flex-col transition-colors duration-500 selection:bg-orange-500 selection:text-white ${
-      campaign === 'black_friday' ? 'bg-[#0b0b0e] text-slate-100' : 'bg-slate-50 text-slate-900'
+      campaign === 'black_friday'
+        ? 'bg-[#0b0b0e] text-slate-100'
+        : seasonalTheme === 'christmas_velvet'
+          ? 'bg-[#fcf7f6] text-slate-900'
+          : seasonalTheme === 'christmas_frost'
+            ? 'bg-sky-50/70 text-slate-900'
+            : 'bg-slate-50 text-slate-900'
     }`}>
+
+      {/* Seasonal Snowfall Overlay (only mounted when Christmas theme is toggled on) */}
+      {seasonalTheme !== 'classic' && (
+        <Suspense fallback={null}>
+          <ChristmasSnowfall theme={seasonalTheme} />
+        </Suspense>
+      )}
       
       {/* SCREEN INTERFACE: Hidden entirely on @media print */}
       <div id="screen-root" className="flex-1 flex flex-col no-print">
@@ -1029,6 +1067,9 @@ export default function App() {
               activeTab={activeTab}
               setActiveTab={setActiveTab}
               lang={lang}
+              seasonalTheme={seasonalTheme}
+              setSeasonalTheme={setSeasonalTheme}
+              onOpenStudio={() => handleOpenStudio(null)}
             />
 
             {/* Subtle Divider Line (هێڵی خەیاڵی جیاکەرەوە) */}
@@ -1065,6 +1106,7 @@ export default function App() {
               statusColors={data.settings?.customItemTypeColors || {}}
               onClose={() => setDetailModel(null)}
               onPrint={handlePrintSingle}
+              onOpenStudio={(m) => handleOpenStudio(m)}
               onOpenSlideshow={() => {
                 if (detailModel) openSlideshowOnModel(detailModel);
                 setDetailModel(null);
@@ -1130,6 +1172,24 @@ export default function App() {
           </Suspense>
         )}
 
+        {studioModal.isOpen && (
+          <Suspense fallback={null}>
+            <ChristmasStudioModal
+              isOpen={studioModal.isOpen}
+              onClose={() => setStudioModal({ isOpen: false, model: null })}
+              initialModel={studioModal.model}
+              models={data.models || []}
+              categories={data.categories || []}
+              collections={data.collections || []}
+              logoUrl={data.settings?.logoUrl || ''}
+              currency={t.currency}
+              lang={lang}
+              seasonalTheme={seasonalTheme}
+              setSeasonalTheme={setSeasonalTheme}
+            />
+          </Suspense>
+        )}
+
       </div>
 
       {/* PRINT ENGINE: Mounted strictly on demand when printing so 139 print images never download on page load */}
@@ -1143,6 +1203,7 @@ export default function App() {
             logoSubtitle={data.settings?.logoSubtitle || 'SULAIMANIYAH'}
             statusColors={data.settings?.customItemTypeColors || {}}
             categoryColors={data.settings?.categoryColors || {}}
+            seasonalTheme={seasonalTheme}
             t={t}
             lang={lang}
           />

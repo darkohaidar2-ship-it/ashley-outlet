@@ -12,6 +12,7 @@ export default function PrintSheet({
   statusColors = {},
   categoryColors = {},
   includeCoverPage = true,
+  seasonalTheme = 'classic',
   t,
   lang
 }) {
@@ -82,6 +83,16 @@ export default function PrintSheet({
     (m.itemType || m.sku || '').toLowerCase().includes('black friday')
   );
 
+  // Detect seasonal holiday edition when user activates Christmas theme
+  const isHolidayEdition = seasonalTheme === 'christmas_velvet' || seasonalTheme === 'christmas_frost';
+  const effectiveAccent = isBlackFridayAlbum
+    ? '#ff6b00'
+    : seasonalTheme === 'christmas_velvet'
+      ? '#991b1b'
+      : seasonalTheme === 'christmas_frost'
+        ? '#0284c7'
+        : coverThemeColor;
+
   return (
     <div id="print-container">
       {/* 1. BOOK COVER PAGE */}
@@ -91,14 +102,14 @@ export default function PrintSheet({
             isBlackFridayAlbum ? 'bf-vip-cover bg-white text-slate-900' : 'bg-white'
           }`} 
           style={{ 
-            borderColor: isBlackFridayAlbum ? '#ff6b00' : coverThemeColor, 
-            borderTopColor: isBlackFridayAlbum ? '#d4af37' : coverThemeColor,
-            '--cover-accent': isBlackFridayAlbum ? '#ff6b00' : coverThemeColor 
+            borderColor: effectiveAccent, 
+            borderTopColor: isBlackFridayAlbum || seasonalTheme === 'christmas_velvet' ? '#d4af37' : effectiveAccent,
+            '--cover-accent': effectiveAccent 
           }}
         >
           {/* Top Luxury Accent Strip with Theme Color / Gold */}
-          <div className="absolute top-0 inset-x-0 h-3.5" style={{ backgroundColor: isBlackFridayAlbum ? '#ff6b00' : coverThemeColor }} />
-          {isBlackFridayAlbum && (
+          <div className="absolute top-0 inset-x-0 h-3.5" style={{ backgroundColor: effectiveAccent }} />
+          {(isBlackFridayAlbum || seasonalTheme === 'christmas_velvet') && (
             <div className="absolute top-3.5 inset-x-0 h-1 bg-[#d4af37]" />
           )}
 
@@ -134,11 +145,15 @@ export default function PrintSheet({
                 </div>
               )}
               <div className="flex items-center gap-3 mt-1">
-                <span className="h-px w-10" style={{ backgroundColor: isBlackFridayAlbum ? '#d4af37' : coverThemeColor, opacity: 0.6 }} />
-                <span className="text-xs font-black tracking-widest uppercase" style={{ color: isBlackFridayAlbum ? '#ea580c' : coverThemeColor }}>
-                  {isBlackFridayAlbum ? '★ VIP BLACK FRIDAY EXCLUSIVE EDITION ★' : 'ESTABLISHED 1945 • HOMESTORE & OUTLET'}
+                <span className="h-px w-10" style={{ backgroundColor: isBlackFridayAlbum || seasonalTheme === 'christmas_velvet' ? '#d4af37' : effectiveAccent, opacity: 0.6 }} />
+                <span className="text-xs font-black tracking-widest uppercase" style={{ color: isBlackFridayAlbum ? '#ea580c' : effectiveAccent }}>
+                  {isBlackFridayAlbum
+                    ? '★ VIP BLACK FRIDAY EXCLUSIVE EDITION ★'
+                    : isHolidayEdition
+                      ? '🎄 CHRISTMAS & NEW YEAR SPECIAL EDITION • ئۆفەری تایبەتی سەری ساڵ ✨'
+                      : 'ESTABLISHED 1945 • HOMESTORE & OUTLET'}
                 </span>
-                <span className="h-px w-10" style={{ backgroundColor: isBlackFridayAlbum ? '#d4af37' : coverThemeColor, opacity: 0.6 }} />
+                <span className="h-px w-10" style={{ backgroundColor: isBlackFridayAlbum || seasonalTheme === 'christmas_velvet' ? '#d4af37' : effectiveAccent, opacity: 0.6 }} />
               </div>
             </div>
 

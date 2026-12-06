@@ -319,7 +319,10 @@ export default function RadialCategoryWheel({
   outletCount = 0,
   activeTab,
   setActiveTab,
-  lang = 'ku'
+  lang = 'ku',
+  seasonalTheme = 'classic',
+  setSeasonalTheme,
+  onOpenStudio
 }) {
   // Extract up to 5 showcase images for ambient background slideshow (keeps initial egress lightweight)
   const showcaseImages = useMemo(() => {
@@ -499,14 +502,27 @@ export default function RadialCategoryWheel({
     }
   };
 
+  const isVelvet = seasonalTheme === 'christmas_velvet';
+  const isFrost = seasonalTheme === 'christmas_frost';
+
   return (
-    <section className="no-print w-full min-h-[94vh] lg:min-h-screen py-4 sm:py-6 px-2 sm:px-4 lg:px-8 relative flex flex-col justify-between overflow-hidden bg-gradient-to-b from-[#2a2e3a] via-[#21242d] to-[#181a22] text-white select-none">
+    <section className={`no-print w-full min-h-[94vh] lg:min-h-screen py-4 sm:py-6 px-2 sm:px-4 lg:px-8 relative flex flex-col justify-between overflow-hidden text-white select-none transition-colors duration-500 ${
+      isVelvet
+        ? 'bg-gradient-to-b from-[#660b14] via-[#45060c] to-[#1e0205]'
+        : isFrost
+          ? 'bg-gradient-to-b from-[#0d3b5c] via-[#0b2a42] to-[#081726]'
+          : 'bg-gradient-to-b from-[#2a2e3a] via-[#21242d] to-[#181a22]'
+    }`}>
       
-      {/* 1. Ambient Gray Atmospheric Lighting (ڕەساسی شاهانەیی) */}
+      {/* 1. Ambient Atmospheric Lighting */}
       <div 
         className="absolute inset-0 pointer-events-none select-none z-0"
         style={{
-          background: 'radial-gradient(circle at 50% 25%, rgba(148, 163, 184, 0.18) 0%, transparent 65%)'
+          background: isVelvet
+            ? 'radial-gradient(circle at 50% 22%, rgba(245, 196, 81, 0.25) 0%, transparent 65%)'
+            : isFrost
+              ? 'radial-gradient(circle at 50% 22%, rgba(125, 211, 252, 0.24) 0%, transparent 65%)'
+              : 'radial-gradient(circle at 50% 25%, rgba(148, 163, 184, 0.18) 0%, transparent 65%)'
         }}
       />
 
@@ -534,9 +550,49 @@ export default function RadialCategoryWheel({
             </div>
           );
         })}
-        {/* Soft Gray Vignette Gradient */}
-        <div className="absolute inset-0 bg-gradient-to-b from-[#2a2e3a]/80 via-transparent to-[#181a22]/90" />
+        {/* Soft Atmospheric Vignette Gradient */}
+        <div className={`absolute inset-0 bg-gradient-to-b via-transparent ${
+          isVelvet ? 'from-[#4a070d]/85 to-[#1e0205]/90' : isFrost ? 'from-[#0d3b5c]/80 to-[#081726]/90' : 'from-[#2a2e3a]/80 to-[#181a22]/90'
+        }`} />
       </div>
+
+      {/* Top Interactive Seasonal Theme & Poster Studio Bar (All 3 Ideas Testable Instantly) */}
+      {(setSeasonalTheme || onOpenStudio) && (
+        <div className="relative z-20 w-full flex items-center justify-center gap-2 flex-wrap mb-2">
+          {setSeasonalTheme && (
+            <div className="flex items-center p-1 rounded-full bg-black/35 backdrop-blur-md border border-white/15 text-[11px]">
+              {[
+                { id: 'classic', label: 'ستاندارد' },
+                { id: 'christmas_velvet', label: '🎄 کریسمس مەخمەڵی' },
+                { id: 'christmas_frost', label: '❄️ بەفراوی شین' },
+              ].map((th) => (
+                <button
+                  key={th.id}
+                  type="button"
+                  onClick={() => setSeasonalTheme(th.id)}
+                  className={`px-3 py-1 rounded-full transition-all cursor-pointer ${
+                    seasonalTheme === th.id
+                      ? 'bg-amber-400 text-slate-950 font-black shadow-sm'
+                      : 'text-white/80 hover:text-white'
+                  }`}
+                >
+                  {th.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {onOpenStudio && (
+            <button
+              type="button"
+              onClick={onOpenStudio}
+              className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#7a0e19] to-amber-600 hover:brightness-110 text-white border border-amber-300/40 text-[11px] font-bold flex items-center gap-1.5 shadow-md cursor-pointer transition-all"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+              <span>ستۆدیۆی پۆستەری سەری ساڵ & AI</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* 3. Expansive Full-Size Dual Wheels (سرێچ بۆ فوول سایز بە هەموو قیاسێک) */}
       <div className="relative z-10 w-full mx-auto flex-1 flex flex-col justify-between">
