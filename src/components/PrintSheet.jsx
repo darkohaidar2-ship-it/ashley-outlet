@@ -2,6 +2,7 @@ import React from 'react';
 import { getStatusBadgeStyle, getStatusColor, hexToRgba } from '../utils/statusColors';
 import { getCategoryColor } from '../utils/categoryColors';
 import { getOptimizedImageUrl } from '../utils/imageUrl';
+import AshleyOfficialSeal from './AshleyOfficialSeal';
 
 export default function PrintSheet({
   modelsToPrint,
@@ -13,6 +14,7 @@ export default function PrintSheet({
   categoryColors = {},
   includeCoverPage = true,
   seasonalTheme = 'classic',
+  isWishlistAlbum = false,
   t,
   lang
 }) {
@@ -85,13 +87,26 @@ export default function PrintSheet({
 
   // Detect seasonal holiday edition when user activates Christmas theme
   const isHolidayEdition = seasonalTheme === 'christmas_velvet' || seasonalTheme === 'christmas_frost';
+  const isHolidayVelvet = !isBlackFridayAlbum && seasonalTheme === 'christmas_velvet';
+  const coverBrandColor = isBlackFridayAlbum
+    ? '#ff6b00'
+    : isHolidayVelvet
+      ? '#7a0e19'
+      : coverThemeColor;
   const effectiveAccent = isBlackFridayAlbum
     ? '#ff6b00'
-    : seasonalTheme === 'christmas_velvet'
-      ? '#991b1b'
+    : isHolidayVelvet
+      ? '#7a0e19'
       : seasonalTheme === 'christmas_frost'
         ? '#0284c7'
         : coverThemeColor;
+
+  // Total summary for Wishlist Album mode
+  const totalAlbumValue = modelsToPrint.reduce((sum, m) => {
+    const o = Number(m?.originalPrice) || 0;
+    const s = Number(m?.salePrice) || 0;
+    return sum + (s > 0 && o > s ? s : (o > 0 ? o : s));
+  }, 0);
 
   return (
     <div id="print-container">
@@ -99,17 +114,21 @@ export default function PrintSheet({
       {shouldShowCover && (
         <div 
           className={`print-cover-page relative overflow-hidden flex flex-col justify-between ${
-            isBlackFridayAlbum ? 'bf-vip-cover bg-white text-slate-900' : 'bg-white'
+            isBlackFridayAlbum
+              ? 'bf-vip-cover bg-white text-slate-900'
+              : isHolidayVelvet
+                ? 'christmas-holiday-cover bg-white text-slate-900'
+                : 'bg-white'
           }`} 
           style={{ 
             borderColor: effectiveAccent, 
-            borderTopColor: isBlackFridayAlbum || seasonalTheme === 'christmas_velvet' ? '#d4af37' : effectiveAccent,
+            borderTopColor: isBlackFridayAlbum || isHolidayVelvet ? '#d4af37' : effectiveAccent,
             '--cover-accent': effectiveAccent 
           }}
         >
           {/* Top Luxury Accent Strip with Theme Color / Gold */}
           <div className="absolute top-0 inset-x-0 h-3.5" style={{ backgroundColor: effectiveAccent }} />
-          {(isBlackFridayAlbum || seasonalTheme === 'christmas_velvet') && (
+          {(isBlackFridayAlbum || isHolidayVelvet) && (
             <div className="absolute top-3.5 inset-x-0 h-1 bg-[#d4af37]" />
           )}
 
@@ -118,7 +137,7 @@ export default function PrintSheet({
             className={`flex-1 flex flex-col justify-between border-2 rounded-2xl p-6 sm:p-8 relative mt-2 ${
               isBlackFridayAlbum ? 'bg-white border-orange-500 text-slate-900' : 'bg-white'
             }`} 
-            style={{ borderColor: isBlackFridayAlbum ? '#ff6b00' : coverThemeColor }}
+            style={{ borderColor: isBlackFridayAlbum ? '#ff6b00' : coverBrandColor }}
           >
             {/* Top Corner Decorative Geometric Accents */}
             <div className="absolute top-2 left-2 w-4 h-4 border-t-2 border-l-2" style={{ borderColor: isBlackFridayAlbum ? '#d4af37' : coverThemeColor }} />
@@ -165,13 +184,26 @@ export default function PrintSheet({
                   isBlackFridayAlbum ? 'bg-orange-50 text-orange-600 border-orange-400' : ''
                 }`} 
                 style={!isBlackFridayAlbum ? { 
-                  color: coverThemeColor, 
-                  borderColor: coverThemeColor, 
-                  backgroundColor: hexToRgba(coverThemeColor, 0.06) 
+                  color: coverBrandColor, 
+                  borderColor: coverBrandColor, 
+                  backgroundColor: hexToRgba(coverBrandColor, 0.06) 
                 } : undefined}
               >
-                {isBlackFridayAlbum ? '👑 OFFICIAL VIP COLLECTION • کەتەلۆگی شاهانەی بلاک فرایدەی' : 'OFFICIAL COLLECTION • کەتەلۆگی فەرمی'}
+                {isWishlistAlbum
+                  ? '💖 سەبەتەی دڵخواز • PERSONAL WISHLIST ALBUM'
+                  : isBlackFridayAlbum
+                    ? '👑 OFFICIAL VIP COLLECTION • کەتەلۆگی شاهانەی بلاک فرایدەی'
+                    : isHolidayEdition
+                      ? '🎄 ASHLEY DK97 HOLIDAY EDITION • ئەلبوومی فەرمی کریسمس'
+                      : 'OFFICIAL COLLECTION • کەتەلۆگی فەرمی'}
               </div>
+
+              {isWishlistAlbum && totalAlbumValue > 0 && (
+                <div className="mb-3 inline-flex items-center gap-2 px-4 py-1 rounded-xl border border-amber-400 bg-amber-50 text-[#7a0e19] text-xs font-black font-mono">
+                  <span>کۆی گشتی سەبەتەی دڵخواز:</span>
+                  <span>{totalAlbumValue.toLocaleString()} {t?.currency || '$'}</span>
+                </div>
+              )}
 
               {/* Huge Bold Title: ASHLEY / ئـاشـڵـی */}
               <h1 className={`text-7xl sm:text-8xl md:text-9xl font-black tracking-widest leading-none my-1 font-sans ${
@@ -179,7 +211,7 @@ export default function PrintSheet({
               }`}>
                 ASHLEY
               </h1>
-              <h2 className="text-5xl sm:text-6xl font-black tracking-wider mt-2 mb-6 font-sans" style={{ color: isBlackFridayAlbum ? '#ff6b00' : coverThemeColor }}>
+              <h2 className="text-5xl sm:text-6xl font-black tracking-wider mt-2 mb-6 font-sans" style={{ color: isBlackFridayAlbum ? '#ff6b00' : coverBrandColor }}>
                 {isBlackFridayAlbum ? 'بلاک فرایدەی' : 'ئـاشـڵـی'}
               </h2>
 
@@ -299,22 +331,29 @@ export default function PrintSheet({
               </div>
 
               {/* Bottom Verification Seal & Footer */}
-              <div className="pt-2 flex items-center justify-between text-xs font-bold">
-                <div className={`flex items-center gap-2 ${isBlackFridayAlbum ? 'text-slate-700' : 'text-slate-700'}`}>
-                  <span style={{ color: isBlackFridayAlbum ? '#ea580c' : coverThemeColor }}>
-                    {isBlackFridayAlbum ? 'ASHLEY HOMESTORE • BLACK FRIDAY VIP' : 'ASHLEY HOMESTORE OUTLET'}
-                  </span>
-                  <span className="text-slate-400">•</span>
-                  <span>سلێمانی، عێراق</span>
-                </div>
-                <div 
-                  className="font-mono px-3.5 py-1 rounded-md font-bold text-[10px] tracking-wider uppercase"
-                  style={{ 
-                    backgroundColor: isBlackFridayAlbum ? '#d4af37' : coverThemeColor,
-                    color: isBlackFridayAlbum ? '#000000' : '#ffffff'
-                  }}
-                >
-                  {isBlackFridayAlbum ? 'VIP ALBUM COVER • بەرگی شاهانە' : 'ALBUM COVER • لاپەڕەی بەرگ'}
+              <div className="pt-2 flex items-center justify-between text-xs font-bold gap-3">
+                <AshleyOfficialSeal variant="print" size="md" showLabel={true} />
+                <div className="text-end space-y-1">
+                  <div className="text-slate-700">
+                    <span style={{ color: isBlackFridayAlbum ? '#ea580c' : coverBrandColor }}>
+                      {isBlackFridayAlbum ? 'ASHLEY HOMESTORE • BLACK FRIDAY VIP' : 'ASHLEY HOMESTORE OUTLET'}
+                    </span>
+                    <span className="text-slate-400 mx-1.5">•</span>
+                    <span>سلێمانی، عێراق</span>
+                  </div>
+                  <div 
+                    className="inline-block font-mono px-3.5 py-1 rounded-md font-bold text-[10px] tracking-wider uppercase"
+                    style={{ 
+                      backgroundColor: isBlackFridayAlbum || isHolidayVelvet ? '#d4af37' : coverThemeColor,
+                      color: isBlackFridayAlbum || isHolidayVelvet ? '#000000' : '#ffffff'
+                    }}
+                  >
+                    {isWishlistAlbum
+                      ? 'WISHLIST ALBUM • ئەلبوومی دڵخواز'
+                      : isBlackFridayAlbum
+                        ? 'VIP ALBUM COVER • بەرگی شاهانە'
+                        : 'OFFICIAL ALBUM COVER • لاپەڕەی بەرگ'}
+                  </div>
                 </div>
               </div>
 
@@ -349,26 +388,31 @@ export default function PrintSheet({
         const statusColor = itemStatus ? getStatusColor(itemStatus, statusColors) : '#dc2626';
         // Determine dynamic category color (e.g. Emerald for Bedroom, Sapphire for Living Room)
         const modelCatColor = isModelBF ? '#ff6b00' : getCategoryColor(cat || model.categoryId, categoryColors);
+        const pageTopBandColor = isModelBF ? '#ff6b00' : isHolidayVelvet ? '#7a0e19' : modelCatColor;
 
         return (
           <div 
             key={model.id} 
             className={`print-page relative overflow-hidden ${
-              isModelBF ? 'bf-vip-page bg-white text-slate-900' : 'bg-white'
+              isModelBF
+                ? 'bf-vip-page bg-white text-slate-900'
+                : isHolidayVelvet
+                  ? 'christmas-holiday-page bg-white text-slate-900'
+                  : 'bg-white'
             }`}
             style={{
-              '--print-page-border': isModelBF ? '#ff6b00' : modelCatColor,
-              '--print-page-accent': isModelBF ? '#d4af37' : modelCatColor,
-              borderColor: isModelBF ? '#ff6b00' : modelCatColor,
-              borderTopColor: isModelBF ? '#d4af37' : modelCatColor
+              '--print-page-border': pageTopBandColor,
+              '--print-page-accent': isModelBF || isHolidayVelvet ? '#d4af37' : modelCatColor,
+              borderColor: pageTopBandColor,
+              borderTopColor: isModelBF || isHolidayVelvet ? '#d4af37' : modelCatColor
             }}
           >
             {/* Top Distinct Category Accent Band for Instant Department Identification */}
             <div 
               className="absolute top-0 inset-x-0 h-2.5" 
-              style={{ backgroundColor: isModelBF ? '#ff6b00' : modelCatColor }}
+              style={{ backgroundColor: pageTopBandColor }}
             />
-            {isModelBF && (
+            {(isModelBF || isHolidayVelvet) && (
               <div className="absolute top-2.5 inset-x-0 h-1 bg-[#d4af37]" />
             )}
 
@@ -631,14 +675,23 @@ export default function PrintSheet({
 
             </div>
 
-            {/* 5. A4 Footer (Clean, Modern, No Redundancy) */}
+            {/* 5. A4 Footer with Official ASHLEY DK97 Stamp */}
             <div className={`pt-2 border-t flex items-center justify-between text-[10px] font-medium ${
-              isModelBF ? 'border-orange-300 text-slate-500' : 'border-slate-200 text-slate-500'
+              isModelBF ? 'border-orange-300 text-slate-500' : isHolidayVelvet ? 'border-amber-400/60 text-slate-600' : 'border-slate-200 text-slate-500'
             }`}>
-              <div className="flex items-center gap-1.5 font-bold">
-                <span style={{ color: isModelBF ? '#ea580c' : modelCatColor }}>ASHLEY FURNITURE</span>
+              <div className="flex items-center gap-2 font-bold">
+                <AshleyOfficialSeal variant="print" size="xs" showLabel={false} />
+                <span style={{ color: isModelBF ? '#ea580c' : isHolidayVelvet ? '#7a0e19' : modelCatColor }}>ASHLEY FURNITURE DK97</span>
                 <span>•</span>
-                <span>{isModelBF ? 'OFFICIAL VIP BLACK FRIDAY SPECIFICATION' : 'OFFICIAL SALES SPECIFICATION'}</span>
+                <span>
+                  {isModelBF
+                    ? 'OFFICIAL VIP BLACK FRIDAY SPECIFICATION'
+                    : isWishlistAlbum
+                      ? 'PERSONAL WISHLIST ALBUM'
+                      : isHolidayEdition
+                        ? 'OFFICIAL HOLIDAY ALBUM SPECIFICATION'
+                        : 'OFFICIAL SALES SPECIFICATION'}
+                </span>
                 {catName && (
                   <>
                     <span>•</span>
@@ -646,7 +699,7 @@ export default function PrintSheet({
                   </>
                 )}
               </div>
-              <div className="font-mono text-[10px] opacity-70">
+              <div className="font-mono text-[10px] font-bold opacity-80">
                 PAGE {idx + 1} OF {modelsToPrint.length}
               </div>
             </div>

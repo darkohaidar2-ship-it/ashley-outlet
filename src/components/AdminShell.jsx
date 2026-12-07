@@ -16,7 +16,8 @@ import {
   Menu,
   Sparkles,
   Gift,
-  Archive
+  Archive,
+  Heart
 } from 'lucide-react';
 
 const L = (lang, ku, ar, en) => (lang === 'ar' ? ar : lang === 'en' ? en : ku);
@@ -68,6 +69,8 @@ export default function AdminShell({
   openBfArchive,
   seasonalTheme = 'christmas_velvet',
   setSeasonalTheme,
+  wishlistCount = 0,
+  onOpenWishlist,
   onBatchPrint,
   filteredCount,
   children
@@ -126,6 +129,9 @@ export default function AdminShell({
       <NavItem icon={DollarSign} tone="success" label={L(lang, 'هاوتاکردنی نرخ', 'مطابقة الأسعار', 'Price matcher')} onClick={go(openPriceMatcherModal)} />
       {filteredCount > 0 && viewMode !== 'sheet' && (
         <NavItem icon={Printer} label={t.print || L(lang, 'چاپکردن', 'طباعة', 'Print')} badge={filteredCount} onClick={go(onBatchPrint)} />
+      )}
+      {onOpenWishlist && (
+        <NavItem icon={Heart} tone="danger" label={t.wishlist || L(lang, 'سەبەتەی دڵخواز', 'المفضلة', 'Wishlist')} badge={wishlistCount || undefined} onClick={go(onOpenWishlist)} />
       )}
       <NavItem icon={Sliders} label={t.settings || L(lang, 'ڕێکخستنەکان', 'الإعدادات', 'Settings')} onClick={go(openSettingsModal)} />
       {openCuratorModal && (

@@ -23,11 +23,14 @@ import {
   FileText,
   ArrowUpDown,
   Tag,
-  MoreHorizontal
+  MoreHorizontal,
+  Heart,
+  LayoutGrid
 } from 'lucide-react';
 import { downloadAllImagesAsZip, downloadModelImage } from '../services/imageExportService';
 import { getStatusBadgeStyle } from '../utils/statusColors';
 import { getOptimizedImageUrl } from '../utils/imageUrl';
+import AshleyOfficialSeal from './AshleyOfficialSeal';
 
 export default function SlideshowView({
   models,
@@ -46,6 +49,13 @@ export default function SlideshowView({
   onPrintSingle,
   onEditModel,
   onOpenSettings,
+  seasonalTheme = 'christmas_velvet',
+  isBlackFridayCampaign = false,
+  wishlistSet,
+  wishlistCount = 0,
+  onToggleWishlist,
+  onOpenWishlist,
+  onExitSlideshow,
   initialIndex = 0
 }) {
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
@@ -200,9 +210,13 @@ export default function SlideshowView({
 
   const activeModel = filteredModels[currentIndex] || filteredModels[0];
   const isBF = Boolean(
-    (activeModel?.itemType || activeModel?.sku || '').toLowerCase().includes('بلاک فرایدەی') ||
-    (activeModel?.itemType || activeModel?.sku || '').toLowerCase().includes('black friday')
+    isBlackFridayCampaign && (
+      (activeModel?.itemType || activeModel?.sku || '').toLowerCase().includes('بلاک فرایدەی') ||
+      (activeModel?.itemType || activeModel?.sku || '').toLowerCase().includes('black friday')
+    )
   );
+  const isVelvet = !isBF && seasonalTheme === 'christmas_velvet';
+  const isFrost = !isBF && seasonalTheme === 'christmas_frost';
 
   // Dynamic timing controls (under Admin settings control)
   const stage1Time = Math.max(0.5, parseFloat(settings?.stage1Time) || 3.0);
@@ -443,9 +457,12 @@ export default function SlideshowView({
     : 0;
 
   const isOutOfStock = !activeModel?.stock || activeModel.stock <= 0;
-  const ghostBtn = isFullscreen
-    ? 'bg-slate-900/90 text-white border border-white/15 hover:bg-slate-800'
-    : 'bg-white/95 text-slate-800 hover:bg-white border border-slate-200';
+  const isActiveWishlisted = Boolean(activeModel?.id && wishlistSet?.has?.(activeModel.id));
+  const ghostBtn = isVelvet
+    ? 'bg-black/45 text-amber-50 border border-amber-300/30 hover:bg-black/65 hover:border-amber-300/55'
+    : isFullscreen
+      ? 'bg-slate-900/90 text-white border border-white/15 hover:bg-slate-800'
+      : 'bg-white/95 text-slate-800 hover:bg-white border border-slate-200';
 
   // Price logic: a model without a real discount shows ONE normal price (never a big "0")
   const priceOriginal = Number(activeModel?.originalPrice) || 0;
@@ -470,8 +487,14 @@ export default function SlideshowView({
       ref={containerRef}
       className={`w-full flex flex-col overflow-hidden no-print select-none transition-all relative ${
         isFullscreen || zenMode
-          ? 'fixed inset-0 z-50 h-screen w-screen bg-black p-0' 
-          : 'h-[calc(100dvh-54px)] sm:h-[calc(100dvh-60px)] md:h-[calc(100dvh-68px)] bg-slate-100 p-1.5 sm:p-2.5 md:p-3'
+          ? isVelvet
+            ? 'fixed inset-0 z-50 h-screen w-screen bg-[#1a0205] p-0'
+            : 'fixed inset-0 z-50 h-screen w-screen bg-black p-0'
+          : isVelvet
+            ? 'h-[calc(100dvh-54px)] sm:h-[calc(100dvh-60px)] md:h-[calc(100dvh-68px)] bg-gradient-to-br from-[#2d0409] via-[#430710] to-[#170204] p-1.5 sm:p-2.5 md:p-3'
+            : isFrost
+              ? 'h-[calc(100dvh-54px)] sm:h-[calc(100dvh-60px)] md:h-[calc(100dvh-68px)] bg-sky-100/80 p-1.5 sm:p-2.5 md:p-3'
+              : 'h-[calc(100dvh-54px)] sm:h-[calc(100dvh-60px)] md:h-[calc(100dvh-68px)] bg-slate-100 p-1.5 sm:p-2.5 md:p-3'
       }`}
     >
       
@@ -485,19 +508,25 @@ export default function SlideshowView({
           />
 
           {/* Floating Drawer Container on the right side (RTL start / right) */}
-          <aside className="absolute inset-y-0 start-0 max-w-full w-80 sm:w-88 bg-white/95 backdrop-blur-2xl border-e border-slate-200 shadow-2xl flex flex-col overflow-hidden animate-slideInRight">
+          <aside className={`absolute inset-y-0 start-0 max-w-full w-80 sm:w-88 bg-white/95 backdrop-blur-2xl shadow-2xl flex flex-col overflow-hidden animate-slideInRight ${
+            isVelvet ? 'border-e-2 border-amber-400/60' : 'border-e border-slate-200'
+          }`}>
             
             {/* Drawer Header */}
-            <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+            <div className={`p-3.5 border-b flex items-center justify-between ${
+              isVelvet ? 'bg-gradient-to-r from-[#3b050c] to-[#5e0b16] border-amber-300/30 text-white' : 'bg-slate-50/80 border-slate-100'
+            }`}>
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shadow-xs">
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center shadow-sm ${
+                  isVelvet ? 'bg-amber-400 text-slate-950' : 'bg-blue-100 text-blue-600'
+                }`}>
                   <Filter className="w-4 h-4" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-slate-800 leading-tight">
+                  <h4 className={`text-xs font-bold leading-tight ${isVelvet ? 'text-amber-100' : 'text-slate-800'}`}>
                     فلتەر و گەڕانی مۆدێلەکان
                   </h4>
-                  <span className="text-[10px] text-slate-500 font-medium">
+                  <span className={`text-[10px] font-medium ${isVelvet ? 'text-amber-200/80' : 'text-slate-500'}`}>
                     {filteredModels.length} مۆدێل لەم بەشەدایە
                   </span>
                 </div>
@@ -505,7 +534,9 @@ export default function SlideshowView({
 
               <button
                 onClick={() => setIsFilterOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 rounded-xl transition-colors cursor-pointer"
+                className={`p-1.5 rounded-xl transition-colors cursor-pointer ${
+                  isVelvet ? 'text-amber-200 hover:text-white hover:bg-white/10' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-200/70'
+                }`}
                 title="داخستن"
               >
                 <X className="w-4 h-4" />
@@ -700,8 +731,12 @@ export default function SlideshowView({
       {/* 2. FULLSCREEN HERO MODEL & BOTTOM INFO BAR (مۆدێلە گەورەکە بە ستایلی مۆرف) */}
       <main className={`flex-1 overflow-hidden flex flex-col relative transition-all ${
         isFullscreen || zenMode
-          ? (isBF ? 'bg-[#09090c] border-0 rounded-none' : 'bg-black border-0 rounded-none')
-          : (isBF ? 'bg-gradient-to-b from-[#16161d] to-[#0c0c10] border-2 border-orange-500/40 rounded-2xl shadow-2xl ring-1 ring-amber-400/20' : 'bg-white border border-slate-200 rounded-2xl shadow-xs')
+          ? (isBF ? 'bg-[#09090c] border-0 rounded-none' : isVelvet ? 'bg-gradient-to-b from-[#2b0409] via-[#1c0205] to-[#110103] border-0 rounded-none' : 'bg-black border-0 rounded-none')
+          : (isBF
+              ? 'bg-gradient-to-b from-[#16161d] to-[#0c0c10] border-2 border-orange-500/40 rounded-2xl shadow-2xl ring-1 ring-amber-400/20'
+              : isVelvet
+                ? 'bg-gradient-to-b from-[#33040a] via-[#220307] to-[#140103] border border-amber-300/35 rounded-2xl shadow-2xl ring-1 ring-amber-400/20'
+                : 'bg-white border border-slate-200 rounded-2xl shadow-xs')
       }`}>
         
         {/* Autoplay progress: fills over the time this slide stays on screen */}
@@ -709,7 +744,13 @@ export default function SlideshowView({
           <div className="absolute top-0 inset-x-0 h-1 z-30 bg-slate-900/5 overflow-hidden pointer-events-none">
             <div
               key={`${currentIndex}-${dwellTime}`}
-              className={`h-full ${isBF ? 'bg-gradient-to-r from-orange-500 via-amber-400 to-yellow-400' : 'bg-blue-600'} origin-left rtl:origin-right`}
+              className={`h-full ${
+                isBF
+                  ? 'bg-gradient-to-r from-orange-500 via-amber-400 to-yellow-400'
+                  : isVelvet
+                    ? 'bg-gradient-to-r from-[#991b1b] via-amber-400 to-yellow-300'
+                    : 'bg-blue-600'
+              } origin-left rtl:origin-right`}
               style={{ animation: `slideProgress ${dwellTime}s linear forwards` }}
             />
           </div>
@@ -759,6 +800,18 @@ export default function SlideshowView({
             }`}>
               
               <div className={`flex items-center gap-2 ${!zenMode && isControlsVisible ? 'pointer-events-auto' : 'pointer-events-none'}`}>
+                {onExitSlideshow && (
+                  <button
+                    type="button"
+                    onClick={onExitSlideshow}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl shadow-md text-xs font-bold transition-all backdrop-blur-md active:scale-95 cursor-pointer ${ghostBtn}`}
+                    title={t.gridView || 'گەڕانەوە بۆ ئەلبووم'}
+                  >
+                    <LayoutGrid className={`w-3.5 h-3.5 ${isVelvet ? 'text-amber-300' : 'text-blue-600'}`} />
+                    <span className="hidden sm:inline">{t.gridView || 'ئەلبووم'}</span>
+                  </button>
+                )}
+
                 {/* Small Filter Button (کە کلیک لەسەری کرا فلتەر و شت دەکرێتەوە) */}
                 <button
                   onClick={() => {
@@ -768,22 +821,24 @@ export default function SlideshowView({
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl shadow-md text-xs font-bold transition-all backdrop-blur-md active:scale-95 cursor-pointer ${
                     isBF
                       ? 'bg-neutral-950/90 hover:bg-neutral-900 text-white border border-orange-500/40 ring-1 ring-amber-400/30'
-                      : isFullscreen
-                      ? 'bg-slate-900/90 hover:bg-slate-800 text-white border border-white/20'
-                      : 'bg-white/95 hover:bg-white text-slate-800 border border-slate-200/90'
+                      : isVelvet
+                        ? 'bg-black/45 hover:bg-black/65 text-amber-50 border border-amber-300/35'
+                        : isFullscreen
+                          ? 'bg-slate-900/90 hover:bg-slate-800 text-white border border-white/20'
+                          : 'bg-white/95 hover:bg-white text-slate-800 border border-slate-200/90'
                   }`}
                   title="فلتەر و لیستی مۆدێلەکان"
                 >
-                  <Filter className={`w-3.5 h-3.5 ${isBF ? 'text-orange-400' : 'text-blue-600'}`} />
+                  <Filter className={`w-3.5 h-3.5 ${isBF ? 'text-orange-400' : isVelvet ? 'text-amber-300' : 'text-blue-600'}`} />
                   <span>فلتەر و مۆدێلەکان</span>
                   {filteredModels.length > 0 && (
-                    <span className={`${isBF ? 'bg-orange-500 text-black' : 'bg-blue-600 text-white'} text-[10px] font-black px-1.5 py-0.2 rounded-full`}>
+                    <span className={`${isBF ? 'bg-orange-500 text-black' : isVelvet ? 'bg-amber-400 text-slate-950' : 'bg-blue-600 text-white'} text-[10px] font-black px-1.5 py-0.2 rounded-full`}>
                       {currentIndex + 1} / {filteredModels.length}
                     </span>
                   )}
                 </button>
 
-                {/* Corner Ashley Logo Badge */}
+                {/* Corner Ashley Logo Badge & DK97 Seal */}
                 {isBF ? (
                   <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl shadow-lg backdrop-blur-xl bg-neutral-950/90 border border-orange-500/50 ring-1 ring-amber-400/40 text-white">
                     <span className="text-xs">👑</span>
@@ -798,35 +853,75 @@ export default function SlideshowView({
                   </div>
                 ) : (
                   <div className={`hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-xl shadow-xs backdrop-blur-md ${
-                    isFullscreen
-                      ? 'bg-slate-900/80 border border-white/10 text-white'
-                      : 'bg-white/90 border border-slate-200/80 text-slate-900'
+                    isVelvet
+                      ? 'bg-black/45 border border-amber-300/35 text-amber-50'
+                      : isFullscreen
+                        ? 'bg-slate-900/80 border border-white/10 text-white'
+                        : 'bg-white/90 border border-slate-200/80 text-slate-900'
                   }`}>
-                    {logoUrl ? (
+                    <AshleyOfficialSeal variant={isVelvet ? 'velvet' : isFrost ? 'frost' : 'classic'} size="xs" showLabel={false} />
+                    {logoUrl && (
                       <img
                         src={logoUrl}
                         alt="Ashley Outlet"
-                        className="h-5 max-w-[100px] object-contain rounded"
+                        className={`h-5 max-w-[90px] object-contain rounded ${isVelvet ? 'bg-white/95 px-1' : ''}`}
                       />
-                    ) : (
-                      <div className="w-5 h-5 bg-gradient-to-br from-blue-600 to-blue-700 rounded-md flex items-center justify-center text-white font-black text-xs shrink-0">
-                        A
-                      </div>
                     )}
                     <div className="flex items-center gap-1 leading-none">
                       <span className="font-extrabold text-xs tracking-tight">
-                        ASHLEY
+                        ASHLEY DK97
                       </span>
-                      <span className="bg-blue-600 text-white text-[8px] font-bold px-1 py-0.2 rounded-xs uppercase">
-                        OUTLET
+                      <span className={`text-[8px] font-black px-1.5 py-0.5 rounded uppercase ${
+                        isVelvet
+                          ? 'bg-amber-400 text-slate-950'
+                          : isFrost
+                            ? 'bg-rose-600 text-white'
+                            : 'bg-blue-600 text-white'
+                      }`}>
+                        {isVelvet || isFrost ? '🎄 ALBUM' : 'OUTLET'}
                       </span>
                     </div>
                   </div>
                 )}
               </div>
 
-              {/* Controls: Play / Fullscreen / Print + "More" menu */}
+              {/* Controls: Wishlist / Play / Fullscreen / Print + "More" menu */}
               <div className={`flex items-center gap-1.5 ${!zenMode && isControlsVisible ? 'pointer-events-auto' : 'pointer-events-none'}`}>
+
+                {onToggleWishlist && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onToggleWishlist(activeModel);
+                      resetControlsVisibility();
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl shadow-md backdrop-blur-md transition-all cursor-pointer text-xs font-bold ${
+                      isActiveWishlisted
+                        ? 'bg-rose-600 text-white border border-amber-300'
+                        : ghostBtn
+                    }`}
+                    title={isActiveWishlisted ? (t.removeFromWishlist || 'لابردن لە دڵخواز') : (t.addToWishlist || 'زیادکردن بۆ سەبەتەی دڵخواز')}
+                  >
+                    <Heart className={`w-4 h-4 ${isActiveWishlisted ? 'fill-amber-300 text-amber-300' : ''}`} />
+                    <span className="hidden lg:inline">{isActiveWishlisted ? 'لە دڵخوازەکانە' : (t.wishlist || 'دڵخواز')}</span>
+                  </button>
+                )}
+
+                {onOpenWishlist && wishlistCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={onOpenWishlist}
+                    className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-xl shadow-md backdrop-blur-md transition-all cursor-pointer text-xs font-black ${
+                      isVelvet
+                        ? 'bg-amber-400 text-slate-950 hover:brightness-105'
+                        : 'bg-rose-600 text-white hover:bg-rose-700'
+                    }`}
+                    title={t.wishlist || 'کردنەوەی سەبەتەی دڵخواز'}
+                  >
+                    <span>🛍️</span>
+                    <span className="font-mono">{wishlistCount}</span>
+                  </button>
+                )}
 
                 <button
                   onClick={() => {
@@ -834,7 +929,9 @@ export default function SlideshowView({
                     resetControlsVisibility();
                   }}
                   className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl shadow-md backdrop-blur-md transition-all cursor-pointer text-xs font-bold ${
-                    isPlaying ? 'bg-blue-600 text-white' : ghostBtn
+                    isPlaying
+                      ? isVelvet ? 'bg-amber-400 text-slate-950' : 'bg-blue-600 text-white'
+                      : ghostBtn
                   }`}
                   title={isPlaying ? t.pause : t.autoPlay}
                 >
@@ -856,7 +953,11 @@ export default function SlideshowView({
 
                 <button
                   onClick={() => onPrintSingle(activeModel)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-md transition-all active:scale-95 cursor-pointer text-xs font-bold"
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl shadow-md transition-all active:scale-95 cursor-pointer text-xs font-bold ${
+                    isVelvet
+                      ? 'bg-gradient-to-r from-[#8b101d] to-amber-600 hover:brightness-110 text-white border border-amber-300/45'
+                      : 'bg-blue-600 hover:bg-blue-700 text-white'
+                  }`}
                   title="چاپکردن (PRINT)"
                 >
                   <Printer className="w-4 h-4" />
@@ -975,7 +1076,15 @@ export default function SlideshowView({
               {/* Frosted Glass Frame with Dynamic CSS Variables */}
               <div 
                 className={`w-full h-full flex items-center justify-center relative overflow-hidden ${
-                  zenMode ? 'p-0 bg-transparent border-0' : (isBF ? 'vip-bf-frame p-1.5 sm:p-3' : 'glass-image-frame p-1.5 sm:p-3')
+                  zenMode
+                    ? 'p-0 bg-transparent border-0'
+                    : isBF
+                      ? 'vip-bf-frame p-1.5 sm:p-3'
+                      : isVelvet
+                        ? 'christmas-velvet-frame p-1.5 sm:p-3'
+                        : isFrost
+                          ? 'christmas-frost-frame p-1.5 sm:p-3'
+                          : 'glass-image-frame p-1.5 sm:p-3'
                 }`}
                 style={{
                   '--morph-duration': `${transitionTime}s`,
@@ -991,6 +1100,24 @@ export default function SlideshowView({
                   className="glass-shimmer-sweep" 
                   style={{ animationDuration: `${shimmerTime}s` }}
                 />
+
+                {/* Christmas Velvet Golden Center Glow + Pine Corner Filigree */}
+                {isVelvet && (
+                  <>
+                    <div
+                      className="absolute inset-0 pointer-events-none -z-0"
+                      style={{
+                        background:
+                          'radial-gradient(circle at 50% 45%, rgba(251,191,36,0.14) 0%, rgba(185,28,28,0.10) 45%, transparent 75%)',
+                      }}
+                    />
+                    {!zenMode && (
+                      <div className="hidden sm:block absolute bottom-3 end-3 z-20 pointer-events-none opacity-80">
+                        <AshleyOfficialSeal variant="velvet" size="sm" showLabel={false} />
+                      </div>
+                    )}
+                  </>
+                )}
 
                 {/* Black Friday Warm Backlight Ambient Glow */}
                 {isBF && (
@@ -1094,7 +1221,11 @@ export default function SlideshowView({
             {/* Thumbnail strip: jump straight to any model */}
             {filteredModels.length > 1 && !zenMode && (
               <div className={`shrink-0 overflow-hidden transition-all duration-500 ${isControlsVisible ? 'max-h-24 opacity-100' : 'max-h-0 opacity-0 pointer-events-none'} ${
-                isFullscreen ? 'bg-slate-900/80 border-t border-white/10' : 'bg-white/90 border-t border-slate-200'
+                isVelvet
+                  ? 'bg-[#200307]/92 border-t border-amber-300/25'
+                  : isFullscreen
+                    ? 'bg-slate-900/80 border-t border-white/10'
+                    : 'bg-white/90 border-t border-slate-200'
               }`}>
                 <div ref={thumbStripRef} className="flex items-center gap-2 overflow-x-auto px-3 py-2 scrollbar-none">
                   {stripItems.map(({ m, idx }) => (
@@ -1105,7 +1236,9 @@ export default function SlideshowView({
                       title={m.name}
                       className={`relative shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
                         idx === currentIndex
-                          ? 'border-blue-600 ring-2 ring-blue-600/30'
+                          ? isVelvet
+                            ? 'border-amber-400 ring-2 ring-amber-400/45 scale-[1.04]'
+                            : 'border-blue-600 ring-2 ring-blue-600/30'
                           : 'border-transparent opacity-60 hover:opacity-100'
                       }`}
                     >
@@ -1127,11 +1260,13 @@ export default function SlideshowView({
               <div className={`absolute bottom-4 start-4 z-30 backdrop-blur-xl px-4 py-3 rounded-2xl shadow-2xl text-white select-none pointer-events-none animate-fadeIn max-w-sm sm:max-w-xl ${
                 isBF 
                   ? 'bg-gradient-to-br from-[#121217] via-[#0d0d10] to-black border-2 border-orange-500/50 ring-1 ring-amber-400/40' 
-                  : 'bg-black/85 border border-white/20'
+                  : isVelvet
+                    ? 'bg-gradient-to-br from-[#3b050c]/95 via-[#260307]/95 to-[#140103]/95 border border-amber-300/45 ring-1 ring-amber-400/25'
+                    : 'bg-black/85 border border-white/20'
               }`}>
                 <div className="flex items-start justify-between gap-3.5">
                   <div>
-                    {/* Outlet Last Piece / Black Friday VIP Badge */}
+                    {/* Outlet Last Piece / Black Friday VIP / Christmas Seal Badge */}
                     <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                       {isBF ? (
                         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg animate-gold-shimmer text-black text-[10px] font-black uppercase tracking-wide shadow-md border border-amber-300/50">
@@ -1139,6 +1274,12 @@ export default function SlideshowView({
                           <span>VIP BLACK FRIDAY</span>
                           <span>•</span>
                           <span>ASHLEY</span>
+                        </div>
+                      ) : isVelvet || isFrost ? (
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-gradient-to-r from-[#8b101d] to-amber-600 text-amber-100 text-[10px] font-black uppercase tracking-wide shadow-xs border border-amber-300/50">
+                          <span>🎄 ASHLEY DK97</span>
+                          <span>•</span>
+                          <span className="text-amber-200 font-black">CHRISTMAS ALBUM</span>
                         </div>
                       ) : (
                         <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-blue-600 text-white text-[10px] font-black uppercase tracking-wide shadow-xs">
@@ -1225,9 +1366,11 @@ export default function SlideshowView({
                 className={`animate-morph-content p-3 sm:p-3.5 border-t backdrop-blur-xl shadow-lg shrink-0 transition-all duration-500 ${
                   isBF
                     ? 'bg-gradient-to-r from-neutral-950 via-[#141318] to-black border-orange-500/50 text-white ring-1 ring-amber-400/20'
-                    : isFullscreen 
-                    ? 'bg-slate-900/90 border-white/10 text-white' 
-                    : 'bg-white/95 border-slate-200 text-slate-900'
+                    : isVelvet
+                      ? 'bg-gradient-to-r from-[#2c0308]/95 via-[#3e060e]/95 to-[#1c0205]/95 border-amber-300/35 text-white'
+                      : isFullscreen 
+                        ? 'bg-slate-900/90 border-white/10 text-white' 
+                        : 'bg-white/95 border-slate-200 text-slate-900'
                 }`}
               >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1236,20 +1379,20 @@ export default function SlideshowView({
                 <div className="flex-1 min-w-0">
                   
                   <div className={`flex items-center gap-1.5 text-[10px] font-bold uppercase mb-0.5 ${
-                    isBF ? 'text-orange-400' : 'text-blue-500'
+                    isBF ? 'text-orange-400' : isVelvet ? 'text-amber-300' : 'text-blue-500'
                   }`}>
                     <span>{getCategoryName(activeModel.categoryId)}</span>
                     {getCollectionName(activeModel.collectionId) && (
                       <>
                         <span className="text-slate-400">•</span>
-                        <span className={isFullscreen || isBF ? 'text-slate-300' : 'text-slate-700'}>{getCollectionName(activeModel.collectionId)}</span>
+                        <span className={isFullscreen || isBF || isVelvet ? 'text-amber-100/90' : 'text-slate-700'}>{getCollectionName(activeModel.collectionId)}</span>
                       </>
                     )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className={`text-base sm:text-lg font-black leading-tight ${
-                      isFullscreen || isBF ? 'text-white' : 'text-slate-900'
+                      isFullscreen || isBF || isVelvet ? 'text-white' : 'text-slate-900'
                     }`}>
                       {activeModel.name}
                     </h2>
@@ -1299,12 +1442,14 @@ export default function SlideshowView({
                     <div className={`mt-2 flex items-start gap-2 p-2 rounded-xl text-xs max-w-4xl border transition-colors ${
                       isBF
                         ? 'bg-neutral-900/90 border-orange-500/30 text-neutral-200 shadow-sm'
-                        : isFullscreen 
-                        ? 'bg-white/10 border-white/15 text-slate-100 shadow-sm' 
-                        : 'bg-slate-50 border-slate-200/90 text-slate-800'
+                        : isVelvet
+                          ? 'bg-black/35 border-amber-300/25 text-amber-50 shadow-sm'
+                          : isFullscreen 
+                            ? 'bg-white/10 border-white/15 text-slate-100 shadow-sm' 
+                            : 'bg-slate-50 border-slate-200/90 text-slate-800'
                     }`}>
                       <span className={`font-black shrink-0 text-[11px] sm:text-xs flex items-center gap-1 ${
-                        isBF ? 'text-orange-400' : (isFullscreen ? 'text-amber-400' : 'text-blue-600')
+                        isBF ? 'text-orange-400' : (isFullscreen || isVelvet ? 'text-amber-300' : 'text-blue-600')
                       }`}>
                         <FileText className="w-3.5 h-3.5 shrink-0" />
                         <span>{t.notes || 'تێبینی'}:</span>
@@ -1317,15 +1462,15 @@ export default function SlideshowView({
 
                 </div>
 
-                {/* Right: Pricing Box in Iraqi Dinar (د.ع) */}
+                {/* Right: Pricing Box */}
                 <div className={`flex items-baseline sm:items-end justify-between sm:justify-center border-t sm:border-t-0 sm:border-s pt-2 sm:pt-0 sm:ps-5 shrink-0 ${
-                  isBF ? 'border-orange-500/30' : (isFullscreen ? 'border-white/10' : 'border-slate-200')
+                  isBF ? 'border-orange-500/30' : isVelvet ? 'border-amber-300/25' : (isFullscreen ? 'border-white/10' : 'border-slate-200')
                 }`}>
                   
                   <div className="flex sm:flex-col items-baseline sm:items-end gap-2 sm:gap-1">
                     {hasDiscountPrice && (
                       <div className="flex items-center gap-1.5">
-                        <span className={`text-xs sm:text-sm font-bold font-mono line-through decoration-rose-500 ${isFullscreen || isBF ? 'text-white/60' : 'text-slate-400'}`}>
+                        <span className={`text-xs sm:text-sm font-bold font-mono line-through decoration-rose-500 ${isFullscreen || isBF || isVelvet ? 'text-white/60' : 'text-slate-400'}`}>
                           {priceOriginal.toLocaleString()} {t.currency}
                         </span>
                         {discountPercent > 0 && (
@@ -1338,10 +1483,12 @@ export default function SlideshowView({
                     <div className={`text-2xl sm:text-3xl font-black leading-none flex items-baseline gap-1 font-mono ${
                       isBF
                         ? 'text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-amber-300 to-yellow-400'
-                        : hasDiscountPrice ? (isFullscreen ? 'text-emerald-400' : 'text-emerald-600') : (isFullscreen ? 'text-white' : 'text-slate-900')
+                        : isVelvet
+                          ? 'text-amber-300'
+                          : hasDiscountPrice ? (isFullscreen ? 'text-emerald-400' : 'text-emerald-600') : (isFullscreen ? 'text-white' : 'text-slate-900')
                     }`}>
                       <span>{mainPrice > 0 ? mainPrice.toLocaleString() : '—'}</span>
-                      {mainPrice > 0 && <span className={`text-xs font-bold ${isBF ? 'text-amber-400' : 'opacity-70'}`}>{t.currency}</span>}
+                      {mainPrice > 0 && <span className={`text-xs font-bold ${isBF || isVelvet ? 'text-amber-300' : 'opacity-70'}`}>{t.currency}</span>}
                     </div>
                   </div>
 

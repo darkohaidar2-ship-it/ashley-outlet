@@ -219,6 +219,28 @@
   overflow: hidden;
 }
 
+.christmas-velvet-frame {
+  background: radial-gradient(circle at 50% 42%, rgba(122, 14, 25, 0.42) 0%, rgba(28, 3, 7, 0.78) 85%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1.5px solid rgba(251, 191, 36, 0.42);
+  box-shadow: 0 24px 60px -15px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(254, 240, 138, 0.28);
+  border-radius: 1.75rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.christmas-frost-frame {
+  background: radial-gradient(circle at 50% 42%, rgba(240, 249, 255, 0.85) 0%, rgba(224, 242, 254, 0.72) 90%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  box-shadow: 0 20px 45px -15px rgba(2, 132, 199, 0.16), inset 0 1px 3px rgba(255, 255, 255, 0.95);
+  border-radius: 1.75rem;
+  position: relative;
+  overflow: hidden;
+}
+
 @keyframes glassShimmerSweep {
   0% {
     transform: translateX(-160%) skewX(-25deg);
@@ -465,6 +487,21 @@
     color: #0f172a !important;
     border: 3.5px solid #ff6b00 !important;
     border-top: 10px solid #d4af37 !important;
+  }
+
+  /* Christmas Holiday Velvet Signature Print Cover & Pages */
+  .print-cover-page.christmas-holiday-cover {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 3.5px solid #7a0e19 !important;
+    border-top: 10px solid #d4af37 !important;
+  }
+
+  .print-page.christmas-holiday-page {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 2.5px solid #7a0e19 !important;
+    border-top: 8px solid #d4af37 !important;
   }
 
   /* Black Friday VIP Edition Specification Page - Clean Luxury White Edition */

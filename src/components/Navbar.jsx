@@ -16,7 +16,8 @@ import {
   X,
   DollarSign,
   Flame,
-  Sparkles
+  Sparkles,
+  Heart
 } from 'lucide-react';
 
 export default function Navbar({ 
@@ -47,6 +48,8 @@ export default function Navbar({
   openCuratorModal,
   seasonalTheme = 'classic',
   setSeasonalTheme,
+  wishlistCount = 0,
+  onOpenWishlist,
   onBatchPrint,
   filteredCount
 }) {
@@ -218,6 +221,34 @@ export default function Navbar({
               >
                 <FileSpreadsheet className="w-3.5 h-3.5" />
                 <span className="hidden md:inline">{t.spreadsheetView}</span>
+              </button>
+            )}
+
+            {/* Wishlist Bag Button */}
+            {onOpenWishlist && viewMode !== 'sheet' && (
+              <button
+                type="button"
+                onClick={onOpenWishlist}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold border rounded-full transition-all shadow-sm shrink-0 cursor-pointer ${
+                  wishlistCount > 0
+                    ? isVelvet
+                      ? 'bg-rose-700/90 hover:bg-rose-700 text-white border-amber-300/60'
+                      : 'bg-rose-600 hover:bg-rose-700 text-white border-rose-500'
+                    : isVelvet
+                      ? 'text-white/85 bg-black/30 hover:bg-black/50 border-amber-300/25'
+                      : 'text-slate-700 bg-slate-100 hover:bg-slate-200 border-slate-200'
+                }`}
+                title={t.wishlist || 'سەبەتەی دڵخواز'}
+                aria-label={t.wishlist || 'Wishlist'}
+              >
+                <Heart className={`w-3.5 h-3.5 ${wishlistCount > 0 ? 'fill-amber-300 text-amber-300' : isVelvet ? 'text-rose-300' : 'text-rose-500'}`} />
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black font-mono ${
+                  wishlistCount > 0
+                    ? 'bg-amber-400 text-slate-950'
+                    : isVelvet ? 'bg-white/15 text-white/80' : 'bg-slate-200 text-slate-700'
+                }`}>
+                  {wishlistCount}
+                </span>
               </button>
             )}
 

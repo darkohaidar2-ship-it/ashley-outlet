@@ -103,7 +103,17 @@ export const translations = {
     manageItemStatuses: 'بەڕێوەبردنی دەستەواژەکانی دۆخ',
     newStatusPlaceholder: 'ناوی دەستەواژەی نوێ بنووسە...',
     addStatus: 'زیادکردن',
-    noStatus: '-- دیارینەکراو --'
+    noStatus: '-- دیارینەکراو --',
+    wishlist: 'سەبەتەی دڵخواز',
+    addToWishlist: 'زیادکردن بۆ سەبەتەی دڵخواز',
+    removeFromWishlist: 'لابردن لە سەبەتەی دڵخواز',
+    wishlistEmpty: 'سەبەتەی دڵخواز هێشتا بەتاڵە',
+    wishlistPrint: 'چاپکردنی ئەلبوومی دڵخواز (A4)',
+    copyList: 'کۆپی',
+    copied: 'کۆپی کرا!',
+    clearWishlist: 'بەتاڵکردن',
+    totalValue: 'کۆی گشتی نرخ',
+    totalSavings: 'پاشەکەوتکراوی داشکاندن'
   },
   ar: {
     dir: 'rtl',
@@ -209,7 +219,17 @@ export const translations = {
     manageItemStatuses: 'إدارة حالات الموديل',
     newStatusPlaceholder: 'اكتب اسم الحالة الجديدة...',
     addStatus: 'إضافة',
-    noStatus: '-- غير محدد --'
+    noStatus: '-- غير محدد --',
+    wishlist: 'قائمة المفضلة',
+    addToWishlist: 'إضافة إلى المفضلة',
+    removeFromWishlist: 'إزالة من المفضلة',
+    wishlistEmpty: 'قائمة المفضلة فارغة حالياً',
+    wishlistPrint: 'طباعة ألبوم المفضلة (A4)',
+    copyList: 'نسخ',
+    copied: 'تم النسخ!',
+    clearWishlist: 'إفراغ',
+    totalValue: 'المجموع الكلي',
+    totalSavings: 'إجمالي التوفير'
   },
   en: {
     dir: 'ltr',
@@ -315,6 +335,16 @@ export const translations = {
     manageItemStatuses: 'Manage Item Statuses',
     newStatusPlaceholder: 'Enter new status label...',
     addStatus: 'Add',
-    noStatus: '-- Unset --'
+    noStatus: '-- Unset --',
+    wishlist: 'Wishlist',
+    addToWishlist: 'Add to Wishlist',
+    removeFromWishlist: 'Remove from Wishlist',
+    wishlistEmpty: 'Your wishlist is empty',
+    wishlistPrint: 'Print Wishlist Album (A4)',
+    copyList: 'Copy',
+    copied: 'Copied!',
+    clearWishlist: 'Clear',
+    totalValue: 'Total Value',
+    totalSavings: 'Total Savings'
   }
 };

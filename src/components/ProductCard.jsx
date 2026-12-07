@@ -1,5 +1,5 @@
 import React, { memo, useState, useRef } from 'react';
-import { Printer, Edit3, Trash2, ImageOff, Sparkles, Gift } from 'lucide-react';
+import { Printer, Edit3, Trash2, ImageOff, Sparkles, Gift, Heart } from 'lucide-react';
 import { getStatusBadgeStyle } from '../utils/statusColors';
 import { getOptimizedImageUrl } from '../utils/imageUrl';
 import { preloadAndCacheImage } from '../utils/imageLocalCache';
@@ -14,11 +14,13 @@ function ProductCard({
   statusColors = {},
   isBlackFriday = false,
   isChristmasModel = false,
+  isWishlisted = false,
   seasonalTheme = 'christmas_velvet',
   onOpenDetails,
   onOpenSlideshow,
   onOpenStudio,
   onToggleChristmas,
+  onToggleWishlist,
   onPrintSingle,
   onEdit,
   onDelete
@@ -344,6 +346,26 @@ function ProductCard({
           </div>
 
           <div className="flex items-center gap-1 shrink-0 ms-auto">
+            {onToggleWishlist && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleWishlist(model);
+                }}
+                className={`p-1.5 active:scale-95 rounded-xl transition-all cursor-pointer border ${
+                  isWishlisted
+                    ? 'bg-rose-600 text-white border-amber-300 shadow-sm'
+                    : isBF
+                      ? 'text-neutral-300 hover:text-rose-400 bg-neutral-900 hover:bg-neutral-800 border-neutral-800'
+                      : 'text-slate-500 hover:text-rose-600 bg-slate-100 hover:bg-rose-50 border-slate-200/70'
+                }`}
+                title={isWishlisted ? (t.removeFromWishlist || 'لابردن لە سەبەتەی دڵخواز') : (t.addToWishlist || 'زیادکردن بۆ سەبەتەی دڵخواز ❤️')}
+                aria-label={isWishlisted ? (t.removeFromWishlist || 'Remove from wishlist') : (t.addToWishlist || 'Add to wishlist')}
+              >
+                <Heart className={`w-3.5 h-3.5 ${isWishlisted ? 'fill-current' : ''}`} />
+              </button>
+            )}
             {isAdmin && onToggleChristmas && (
               <button
                 type="button"

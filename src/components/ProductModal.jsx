@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Printer, CheckCircle2, AlertCircle, Tag, Layers, FileText, ImageOff, Share2, Check, Download, ChevronLeft, ChevronRight, Maximize2, Sparkles } from 'lucide-react';
+import { X, Printer, CheckCircle2, AlertCircle, Tag, Layers, FileText, ImageOff, Share2, Check, Download, ChevronLeft, ChevronRight, Maximize2, Sparkles, Heart } from 'lucide-react';
 import { downloadModelImage } from '../services/imageExportService';
 import { getStatusBadgeStyle } from '../utils/statusColors';
 import { getOptimizedImageUrl } from '../utils/imageUrl';
@@ -17,6 +17,8 @@ export default function ProductModal({
   statusColors = {},
   isAdmin = false,
   hideBlackFridayStyle = true,
+  isWishlisted = false,
+  onToggleWishlist,
   onClose,
   onPrint,
   onOpenSlideshow,
@@ -430,9 +432,26 @@ export default function ProductModal({
               }`}
               title="چاپکردن (PRINT)"
             >
-              <Printer className="w-5 h-5 text-black" />
+              <Printer className={`w-5 h-5 ${isBF ? 'text-black' : ''}`} />
               <span className="text-sm font-black tracking-wide">PRINT</span>
             </button>
+            {onToggleWishlist && (
+              <button
+                type="button"
+                onClick={() => onToggleWishlist(model)}
+                className={`p-3 rounded-2xl flex items-center justify-center transition-all active:scale-[0.98] cursor-pointer border ${
+                  isWishlisted
+                    ? 'bg-rose-600 text-white border-amber-300 shadow-md'
+                    : isBF
+                      ? 'bg-neutral-900 hover:bg-neutral-800 text-rose-400 border-neutral-800'
+                      : 'bg-rose-50 hover:bg-rose-100 text-rose-600 border-rose-200'
+                }`}
+                title={isWishlisted ? (t.removeFromWishlist || 'لابردن لە سەبەتەی دڵخواز') : (t.addToWishlist || 'زیادکردن بۆ سەبەتەی دڵخواز')}
+                aria-label={t.wishlist || 'Wishlist'}
+              >
+                <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-current' : ''}`} />
+              </button>
+            )}
             {isAdmin && onOpenStudio && (
               <button
                 type="button"

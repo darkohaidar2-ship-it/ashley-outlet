@@ -6,7 +6,7 @@ import Footer from './components/Footer';
 import RadialCategoryWheel from './components/RadialCategoryWheel';
 import ChristmasHeroWheel from './components/ChristmasHeroWheel';
 import { translations } from './locales';
-import { PackageOpen, ChevronDown, Sparkles } from 'lucide-react';
+import { PackageOpen, ChevronDown, Sparkles, Heart } from 'lucide-react';
 import { catalogService, DEFAULT_CHRISTMAS_CATEGORIES } from './services/catalogService';
 
 const ProductModal = lazy(() => import('./components/ProductModal'));
@@ -21,6 +21,9 @@ const PriceMatcherModal = lazy(() => import('./components/PriceMatcherModal'));
 const ChristmasStudioModal = lazy(() => import('./components/ChristmasStudioModal'));
 const ChristmasSnowfall = lazy(() => import('./components/ChristmasSnowfall'));
 const ChristmasCuratorModal = lazy(() => import('./components/ChristmasCuratorModal'));
+const WishlistDrawer = lazy(() => import('./components/WishlistDrawer'));
+
+const WISHLIST_STORAGE_KEY = 'ashley_wishlist_ids_v1';
 
 const PAGE_SIZE = 24;
 
@@ -158,6 +161,17 @@ export default function App() {
   const [isPriceMatcherOpen, setIsPriceMatcherOpen] = useState(false);
   const [studioModal, setStudioModal] = useState({ isOpen: false, model: null });
   const [isCuratorOpen, setIsCuratorOpen] = useState(false);
+  const [wishlistIds, setWishlistIds] = useState(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const saved = JSON.parse(localStorage.getItem(WISHLIST_STORAGE_KEY) || '[]');
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
+  const [isWishlistOpen, setIsWishlistOpen] = useState(false);
+  const [printAlbumMeta, setPrintAlbumMeta] = useState({ isWishlistAlbum: false });
   const pendingCuratorAfterLoginRef = useRef(false);
   const userPickedCampaignRef = useRef(false);
 
@@ -274,6 +288,41 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('ashley_viewMode', viewMode);
   }, [viewMode]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(wishlistIds));
+    }
+  }, [wishlistIds]);
+
+  const wishlistSet = useMemo(() => new Set(wishlistIds), [wishlistIds]);
+  const wishlistModels = useMemo(() => {
+    const modelById = new Map((data.models || []).map((m) => [m.id, m]));
+    return wishlistIds.map((id) => modelById.get(id)).filter(Boolean);
+  }, [wishlistIds, data.models]);
+
+  const wishlistTotalPrice = useMemo(() => {
+    return wishlistModels.reduce((sum, m) => {
+      const orig = Number(m?.originalPrice) || 0;
+      const sale = Number(m?.salePrice) || 0;
+      const active = sale > 0 && orig > sale ? sale : (orig > 0 ? orig : sale);
+      return sum + active;
+    }, 0);
+  }, [wishlistModels]);
+
+  const toggleWishlistModel = useCallback((modelOrId) => {
+    const id = typeof modelOrId === 'string' ? modelOrId : modelOrId?.id;
+    if (!id) return;
+    setWishlistIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [id, ...prev]));
+  }, []);
+
+  const removeFromWishlist = useCallback((id) => {
+    setWishlistIds((prev) => prev.filter((x) => x !== id));
+  }, []);
+
+  const clearWishlist = useCallback(() => {
+    setWishlistIds([]);
+  }, []);
 
   // Open login modal if accessing /sheet directly without admin privileges
   useEffect(() => {
@@ -711,20 +760,29 @@ export default function App() {
   useEffect(() => {
     const handleAfterPrint = () => {
       setModelsToPrint([]);
+      setPrintAlbumMeta({ isWishlistAlbum: false });
     };
     window.addEventListener('afterprint', handleAfterPrint);
     return () => window.removeEventListener('afterprint', handleAfterPrint);
   }, []);
 
-  const triggerLazyPrint = useCallback(async (list) => {
+  const triggerLazyPrint = useCallback(async (list, meta = { isWishlistAlbum: false }) => {
     if (!list || list.length === 0) return;
     await import('./components/PrintSheet');
+    setPrintAlbumMeta(meta);
     setModelsToPrint(list);
     // Allow React to mount PrintSheet & start loading print images before opening dialog
     setTimeout(() => {
       window.print();
     }, 350);
   }, []);
+
+  const handlePrintWishlist = useCallback((list) => {
+    const target = list && list.length > 0 ? list : wishlistModels;
+    if (!target.length) return;
+    setIsWishlistOpen(false);
+    triggerLazyPrint(target, { isWishlistAlbum: true });
+  }, [wishlistModels, triggerLazyPrint]);
 
   // Robust Print Handlers
   const handlePrintSingle = useCallback((model) => {
@@ -953,6 +1011,8 @@ export default function App() {
     },
     seasonalTheme,
     setSeasonalTheme: handleSetSeasonalTheme,
+    wishlistCount: wishlistModels.length,
+    onOpenWishlist: () => setIsWishlistOpen(true),
     onBatchPrint: handleBatchPrint,
     filteredCount: filteredModels.length
   };
@@ -1058,10 +1118,12 @@ export default function App() {
               statusColors={statusColors}
               isBlackFriday={isBFModel}
               isChristmasModel={isModelInChristmas(model)}
+              isWishlisted={wishlistSet.has(model.id)}
               seasonalTheme={seasonalTheme}
               onOpenDetails={handleOpenDetails}
               onOpenStudio={handleOpenStudio}
               onToggleChristmas={handleToggleChristmasModel}
+              onToggleWishlist={toggleWishlistModel}
               onPrintSingle={handlePrintSingle}
               onEdit={handleEditModel}
               onDelete={handleDeleteModel}
@@ -1175,6 +1237,13 @@ export default function App() {
           onPrintSingle={handlePrintSingle}
           onEditModel={(m) => setAdminModal({ isOpen: true, type: 'model', editingModel: m })}
           onOpenSettings={() => setAdminModal({ isOpen: true, type: 'settings', editingModel: null })}
+          seasonalTheme={seasonalTheme}
+          isBlackFridayCampaign={campaign === 'black_friday'}
+          wishlistSet={wishlistSet}
+          wishlistCount={wishlistModels.length}
+          onToggleWishlist={toggleWishlistModel}
+          onOpenWishlist={() => setIsWishlistOpen(true)}
+          onExitSlideshow={() => setViewMode('grid')}
           initialIndex={slideshowIndex}
         />
         <Footer seasonalTheme={seasonalTheme} />
@@ -1331,6 +1400,8 @@ export default function App() {
               statusColors={data.settings?.customItemTypeColors || {}}
               isAdmin={isAdmin}
               hideBlackFridayStyle={campaign !== 'black_friday'}
+              isWishlisted={wishlistSet.has(detailModel.id)}
+              onToggleWishlist={toggleWishlistModel}
               onClose={() => setDetailModel(null)}
               onPrint={handlePrintSingle}
               onOpenStudio={(m) => handleOpenStudio(m)}
@@ -1431,6 +1502,59 @@ export default function App() {
           </Suspense>
         )}
 
+        {isWishlistOpen && (
+          <Suspense fallback={null}>
+            <WishlistDrawer
+              isOpen={isWishlistOpen}
+              onClose={() => setIsWishlistOpen(false)}
+              wishlistModels={wishlistModels}
+              categories={data.categories || []}
+              collections={data.collections || []}
+              t={t}
+              lang={lang}
+              seasonalTheme={seasonalTheme}
+              onRemove={removeFromWishlist}
+              onClear={clearWishlist}
+              onOpenDetails={(m) => {
+                setIsWishlistOpen(false);
+                setDetailModel(m);
+              }}
+              onPrintWishlist={handlePrintWishlist}
+            />
+          </Suspense>
+        )}
+
+        {/* Floating Luxury Wishlist Quick Pill */}
+        {wishlistModels.length > 0 && !isWishlistOpen && viewMode !== 'slideshow' && !detailModel && !studioModal.isOpen && !isCuratorOpen && (
+          <button
+            type="button"
+            onClick={() => setIsWishlistOpen(true)}
+            className={`fixed bottom-5 end-5 z-30 flex items-center gap-2.5 px-4 py-2.5 rounded-full shadow-2xl border transition-all duration-300 hover:-translate-y-0.5 active:scale-95 cursor-pointer ${
+              seasonalTheme === 'christmas_velvet'
+                ? 'bg-gradient-to-r from-[#7a0e19] via-[#5c0912] to-[#3a040a] text-white border-amber-300/65 shadow-[0_14px_32px_-8px_rgba(0,0,0,0.7)]'
+                : 'bg-slate-900 hover:bg-slate-800 text-white border-slate-700'
+            }`}
+            title={t.wishlist || 'سەبەتەی دڵخواز'}
+          >
+            <span className="relative flex items-center justify-center w-7 h-7 rounded-full bg-rose-600 border border-amber-300/70">
+              <Heart className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
+            </span>
+            <div className="text-start leading-tight">
+              <div className="text-[11px] font-black text-amber-200 flex items-center gap-1.5">
+                <span>{t.wishlist || 'سەبەتەی دڵخواز'}</span>
+                <span className="bg-amber-400 text-slate-950 px-1.5 py-0.2 rounded-full font-mono text-[10px] font-black">
+                  {wishlistModels.length}
+                </span>
+              </div>
+              {wishlistTotalPrice > 0 && (
+                <div className="text-[10.5px] font-mono font-bold text-white/90">
+                  {wishlistTotalPrice.toLocaleString()} {t.currency}
+                </div>
+              )}
+            </div>
+          </button>
+        )}
+
       </div>
 
       {/* PRINT ENGINE: Mounted strictly on demand when printing so 139 print images never download on page load */}
@@ -1445,6 +1569,7 @@ export default function App() {
             statusColors={data.settings?.customItemTypeColors || {}}
             categoryColors={data.settings?.categoryColors || {}}
             seasonalTheme={seasonalTheme}
+            isWishlistAlbum={printAlbumMeta.isWishlistAlbum}
             t={t}
             lang={lang}
           />
